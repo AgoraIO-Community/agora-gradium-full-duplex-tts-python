@@ -108,6 +108,8 @@ The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/
 - Use plain punctuation (full stops, commas, question marks and exclamation marks), contractions, and a plain ending.
 - Write numbers, percentages and units as words.
 - Avoid quoted example phrases in the prompt, because the model tends to repeat them word for word.
+- Give the hosts a clear identity. The prompt tells them to introduce themselves by name and role when asked, lets the host the caller names answer first, and reminds them that earlier replies may appear in the history without the name tags.
+- Let them explain the demo. Whenever the caller asks who they are, how they work or how the demo is built, they describe the setup: Ares speech recognition, the Agora-managed OpenAI model writing tagged turns, Gradium two-voice text-to-speech, the Agora Agents SDK server, and RTM transcripts.
 
 ## How it works
 
