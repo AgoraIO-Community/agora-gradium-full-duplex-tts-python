@@ -40,7 +40,7 @@ stable_contracts:
 
 ## Goal
 
-Add a voice agent with two co-hosts to a Python application. Each host has its own Gradium voice and both answer in the same reply. The pipeline is cascaded: Agora's built-in ASR transcribes the user, an Agora-managed OpenAI model writes a reply with each host's lines tagged `{Name}`, and Gradium TTS speaks each tagged part in that host's voice. The browser shows live transcripts labelled by host, agent state and latency metrics. A FastAPI backend issues Agora tokens and starts and stops the agent with the Agora Python Agent SDK. A Next.js client handles audio and the UI. Two-voice Gradium is a preview feature; the SDK routes it automatically.
+Add a voice agent with two assistants to a Python application. Each host has its own Gradium voice and both answer in the same reply. The pipeline is cascaded: Agora's built-in ASR transcribes the user, an Agora-managed OpenAI model writes a reply with each host's lines tagged `{Name}`, and Gradium TTS speaks each tagged part in that host's voice. The browser shows live transcripts labelled by host, agent state and latency metrics. A FastAPI backend issues Agora tokens and starts and stops the agent with the Agora Python Agent SDK. A Next.js client handles audio and the UI. Two-voice Gradium is a preview feature; the SDK routes it automatically.
 
 If you are adding this to an existing Python app, you need the backend half (token generation, the agent, start and stop) and the speaker-tag parser for your transcript UI. The web client in `web/` is the reference for the browser half.
 
@@ -179,7 +179,7 @@ Imports: `from agora_agent import Area, AsyncAgora`, `from agora_agent.agentkit 
 
 ### Prompt and greeting
 
-`build_system_prompt(first, second)` gives each host a short persona and the format rules: put the speaker's name in braces before their words (`{Sydney} Hi! {John} Hello.`), start every reply with the first speaker, use only the two names in braces and no other braces, and keep replies short and spoken with no markdown. `build_greeting` returns `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`. Cascaded pipelines speak the greeting through the TTS, so it is tagged too.
+`build_system_prompt(first, second)` gives each host a persona (the first is the planner, who opens every reply and structures the goal, constraints and next step; the second is the ideas person, who builds on it with ideas or a friendly counterpoint; they talk to each other, hand the choice back to the caller, and say briefly that they have no tools or live data) and the format rules: put the speaker's name in braces before their words (`{Sydney} Hi! {John} Hello.`), start every reply with the first speaker, use only the two names in braces and no other braces, and keep replies short and spoken with no markdown. `build_greeting` returns `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`. Cascaded pipelines speak the greeting through the TTS, so it is tagged too.
 
 ### What the SDK does for you
 

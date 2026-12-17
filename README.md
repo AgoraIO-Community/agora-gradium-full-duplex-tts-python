@@ -1,6 +1,6 @@
 # agora-gradium-two-voice-python
 
-A voice agent with two co-hosts, each with its own Gradium voice, built with the Agora Python Agent SDK. A Next.js voice client talks to a FastAPI backend that starts a cascaded agent: Agora's built-in ASR hears you, an Agora-managed OpenAI model writes a reply for both hosts, and Gradium speaks each host's lines in that host's voice. The UI shows live transcripts labelled by speaker, agent state and latency metrics.
+A voice agent with two assistants, each with its own Gradium voice, built with the Agora Python Agent SDK. A Next.js voice client talks to a FastAPI backend that starts a cascaded agent: Agora's built-in ASR hears you, an Agora-managed OpenAI model writes a reply for both hosts, and Gradium speaks each host's lines in that host's voice. The UI shows live transcripts labelled by speaker, agent state and latency metrics. the first host is the planner (organised and warm, opens every reply, reflects back the goal, constraints and next step) and the second host is the ideas person (inventive and a little playful, builds on the first host with concrete ideas or a friendly counterpoint); they also talk to each other, then hand the choice back to you. They have no tools or live data, so they plan around that and never invent prices or bookings.
 
 Two-voice Gradium is a preview feature. The SDK routes these sessions to the preview endpoint automatically, so there is nothing extra to configure. It needs `agora-agents` 2.21.0 or later.
 
@@ -41,7 +41,7 @@ Add your Gradium key to `server/.env`:
 GRADIUM_API_KEY=your_gradium_api_key
 ```
 
-The two hosts, Sydney and John, already have default Gradium voices. See [Environment variables](#environment-variables) to override them.
+The two assistants, Sydney and John, already have default Gradium voices. See [Environment variables](#environment-variables) to override them.
 
 Install and run:
 
@@ -93,7 +93,7 @@ The LLM writes each host's name in braces before that host's words:
 {Sydney} Good question! {John} Short answer: yes.
 ```
 
-The backend passes both hosts to `GradiumTTS(speakers=[...])` in order. Gradium starts every reply in the first speaker's voice and switches voice at each `{Name}` tag. The system prompt, built from the configured names in `build_system_prompt`, tells the LLM to start every reply with the first host, to tag each turn, to keep replies short and spoken, and to use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`
+The backend passes both hosts to `GradiumTTS(speakers=[...])` in order. Gradium starts every reply in the first speaker's voice and switches voice at each `{Name}` tag. The system prompt, built from the configured names in `build_system_prompt`, tells the LLM to start every reply with the first host, to tag each turn, to keep replies short and spoken, and to use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`
 
 The agent transcript reaches the browser with the tags still in it. `parseSpeakerSegments` in [`web/src/lib/speaker-tags.ts`](./web/src/lib/speaker-tags.ts) splits it into one segment per host, strips the braces and labels each bubble with the host's name. Untagged text belongs to the first host. `/api/startAgent` returns the names as `speakers`, so the labels follow your `GRADIUM_SPEAKER_*_NAME` settings.
 

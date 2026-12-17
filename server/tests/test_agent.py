@@ -120,7 +120,7 @@ def test_system_prompt_and_greeting_use_speaker_tags():
     assert "Sydney" not in prompt and "John" not in prompt
     assert (
         agent.build_greeting("Sydney", "John")
-        == "{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?"
+        == "{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?"
     )
 
 
