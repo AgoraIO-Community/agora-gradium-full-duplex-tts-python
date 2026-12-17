@@ -35,13 +35,13 @@ agora init my-two-voice-agent --recipe agora-gradium-two-voice-python
 cd my-two-voice-agent
 ```
 
-Add your Gradium key and the two voice IDs to `server/.env`:
+Add your Gradium key to `server/.env`:
 
 ```bash
 GRADIUM_API_KEY=your_gradium_api_key
-GRADIUM_VOICE_ID_1=your_first_gradium_voice_id
-GRADIUM_VOICE_ID_2=your_second_gradium_voice_id
 ```
+
+The two hosts, Sydney and John, already have default Gradium voices. See [Environment variables](#environment-variables) to override them.
 
 Install and run:
 
@@ -50,14 +50,14 @@ bun run setup
 bun run dev            # FastAPI on :8000, Next.js on :3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and click **Start conversation**. Harper and Nolan greet you, and each reply shows one labelled bubble per host.
+Open [http://localhost:3000](http://localhost:3000) and click **Start conversation**. Sydney and John greet you, and each reply shows one labelled bubble per host.
 
 ### Manual setup
 
 1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-python` and `cd agora-gradium-two-voice-python`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
-4. Fill in `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`.
+4. Fill in `GRADIUM_API_KEY` in `server/.env`.
 
 Run `cp` first: `agora project env write` on a clone without an env file writes only the two Agora keys and no Gradium lines.
 
@@ -72,24 +72,28 @@ The backend reads `server/.env` (loaded in `server/src/server.py`).
 | `AGORA_APP_ID` | yes | | Agora App ID |
 | `AGORA_APP_CERTIFICATE` | yes | | Agora App Certificate. Server only. |
 | `GRADIUM_API_KEY` | yes | | Gradium API key. Server only. |
-| `GRADIUM_VOICE_ID_1` | yes | | Gradium voice for the first host. |
-| `GRADIUM_VOICE_ID_2` | yes | | Gradium voice for the second host. |
-| `GRADIUM_SPEAKER_1_NAME` | no | `Harper` | Name of the first host. It opens every reply. |
-| `GRADIUM_SPEAKER_2_NAME` | no | `Nolan` | Name of the second host. |
+| `GRADIUM_VOICE_ID_1` | no | `jtEKaLYNn6iif5PR` | Gradium voice for the first host (flagship, feminine, en-US, joyful and airy). |
+| `GRADIUM_VOICE_ID_2` | no | `KWJiFWu2O9nMPYcR` | Gradium voice for the second host (flagship, masculine, en-US, warm low radio-broadcaster). |
+| `GRADIUM_SPEAKER_1_NAME` | no | `Sydney` | Name of the first host. It opens every reply. |
+| `GRADIUM_SPEAKER_2_NAME` | no | `John` | Name of the second host. |
 | `PORT` | no | `8000` | FastAPI port. |
 | `AGENT_BACKEND_URL` | deploy only | | URL the Next.js app rewrites `/api/*` to. The dev scripts set it for you. |
 
-Speaker names must differ and must not contain `{` or `}`. If the key or a voice ID is missing, the server still starts, logs `configuration error: missing required Gradium settings: ...`, and every `/api/*` call returns `500` with the same message.
+Voice IDs are not secrets, so the defaults are hard-coded. Empty or whitespace-only values count as unset. Speaker names must differ and must not contain `{` or `}`.
+
+Voice selection lives in one function, `gradium_config_from_env` in [`server/src/agent.py`](./server/src/agent.py). To choose voices another way (a per-user choice, a database, a UI picker), change that function. The SDK just takes a `speakers` list of names and voice IDs.
+
+If `GRADIUM_API_KEY` is missing, the server still starts, logs `configuration error: missing required Gradium settings: ...`, and every `/api/*` call returns `500` with the same message.
 
 ## How two voices work
 
 The LLM writes each host's name in braces before that host's words:
 
 ```text
-{Harper} Good question! {Nolan} Short answer: yes.
+{Sydney} Good question! {John} Short answer: yes.
 ```
 
-The backend passes both hosts to `GradiumTTS(speakers=[...])` in order. Gradium starts every reply in the first speaker's voice and switches voice at each `{Name}` tag. The system prompt, built from the configured names in `build_system_prompt`, tells the LLM to start every reply with the first host, to tag each turn, to keep replies short and spoken, and to use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?`
+The backend passes both hosts to `GradiumTTS(speakers=[...])` in order. Gradium starts every reply in the first speaker's voice and switches voice at each `{Name}` tag. The system prompt, built from the configured names in `build_system_prompt`, tells the LLM to start every reply with the first host, to tag each turn, to keep replies short and spoken, and to use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`
 
 The agent transcript reaches the browser with the tags still in it. `parseSpeakerSegments` in [`web/src/lib/speaker-tags.ts`](./web/src/lib/speaker-tags.ts) splits it into one segment per host, strips the braces and labels each bubble with the host's name. Untagged text belongs to the first host. `/api/startAgent` returns the names as `speakers`, so the labels follow your `GRADIUM_SPEAKER_*_NAME` settings.
 

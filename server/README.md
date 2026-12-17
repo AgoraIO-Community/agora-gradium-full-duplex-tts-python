@@ -47,7 +47,9 @@ agora project env write server/.env   # or: agora quickstart env write .
 `.env.example` is the reference template. If you are not using the Agora CLI, edit `.env` and fill in your Agora credentials:
 - `AGORA_APP_ID` - Your Agora App ID (Required)
 - `AGORA_APP_CERTIFICATE` - Your Agora App Certificate (Required)
-- `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2` - Gradium key and the two voices (Required)
+- `GRADIUM_API_KEY` - Gradium API key (Required)
+- `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2` - Gradium voices (Optional, default `jtEKaLYNn6iif5PR` and `KWJiFWu2O9nMPYcR`)
+- `GRADIUM_SPEAKER_1_NAME`, `GRADIUM_SPEAKER_2_NAME` - Host names (Optional, default `Sydney` and `John`)
 - Agora Conversational AI should be enabled for this project
 
 If you still need to authenticate with the CLI:
@@ -71,9 +73,9 @@ agora project use my-first-voice-agent
 agora project env write server/.env
 ```
 
-**Note**: The service uses Token007 authentication generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. The agent is a cascaded pipeline: `AresSTT` (Agora ASR, `en-US`), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no OpenAI key; the SDK sends it as `preset: openai_gpt_4o_mini`), and `GradiumTTS(speakers=[...])` with two voices. It needs `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`; `GRADIUM_SPEAKER_1_NAME` and `GRADIUM_SPEAKER_2_NAME` default to Harper and Nolan. The SDK routes sessions with Gradium speakers to the preview endpoint (`PreviewFeatures.GRADIUM_SPEAKERS`). Stopping an agent not held in memory goes through `create_preview_session_clients` because `client.stop_agent()` only reaches production. The FastAPI sample uses `AsyncAgora` so the request path matches the Agora guidance for async frameworks.
+**Note**: The service uses Token007 authentication generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. The agent is a cascaded pipeline: `AresSTT` (Agora ASR, `en-US`), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no OpenAI key; the SDK sends it as `preset: openai_gpt_4o_mini`), and `GradiumTTS(speakers=[...])` with two voices. It needs only `GRADIUM_API_KEY` in `server/.env`; the voices and names default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`), and blank overrides count as unset. Voice selection lives in one function, `gradium_config_from_env` in `src/agent.py`; change it to pick voices another way (per-user choice, database, UI picker), since the SDK just takes a `speakers` list. The SDK routes sessions with Gradium speakers to the preview endpoint (`PreviewFeatures.GRADIUM_SPEAKERS`). Stopping an agent not held in memory goes through `create_preview_session_clients` because `client.stop_agent()` only reaches production. The FastAPI sample uses `AsyncAgora` so the request path matches the Agora guidance for async frameworks.
 
-If a Gradium setting is missing, the service still starts, logs `configuration error: missing required Gradium settings: ...`, and returns `500` with that message from every route.
+If `GRADIUM_API_KEY` is missing, the service still starts, logs `configuration error: missing required Gradium settings: ...`, and returns `500` with that message from every route.
 
 ### 2. Install Dependencies
 

@@ -29,7 +29,7 @@ invariants:
     summary: muting sends silence before releasing the mic so turn detection can end the user's turn
 stable_contracts:
   - id: env.required
-    summary: AGORA_APP_ID, AGORA_APP_CERTIFICATE, GRADIUM_API_KEY, GRADIUM_VOICE_ID_1 and GRADIUM_VOICE_ID_2 are required by FastAPI; GRADIUM_SPEAKER_1_NAME and GRADIUM_SPEAKER_2_NAME are optional; AGENT_BACKEND_URL is required by deployed web rewrites.
+    summary: AGORA_APP_ID, AGORA_APP_CERTIFICATE and GRADIUM_API_KEY are required by FastAPI; GRADIUM_VOICE_ID_1, GRADIUM_VOICE_ID_2, GRADIUM_SPEAKER_1_NAME and GRADIUM_SPEAKER_2_NAME are optional; AGENT_BACKEND_URL is required by deployed web rewrites.
   - id: api.core-routes
     summary: GET /api/get_config, POST /api/startAgent, and POST /api/stopAgent remain the browser-facing contract; startAgent returns speakers.
   - id: response.envelope
@@ -80,10 +80,10 @@ Add the Gradium values to `server/.env`, then install and run:
 | `AGORA_APP_ID` | yes | Agora project App ID. |
 | `AGORA_APP_CERTIFICATE` | yes | Signs tokens. Server-only. |
 | `GRADIUM_API_KEY` | yes | Gradium API key. Server-only. |
-| `GRADIUM_VOICE_ID_1` | yes | Voice of the first host. |
-| `GRADIUM_VOICE_ID_2` | yes | Voice of the second host. |
-| `GRADIUM_SPEAKER_1_NAME` | no | First host's name, default `Harper`. Opens every reply. |
-| `GRADIUM_SPEAKER_2_NAME` | no | Second host's name, default `Nolan`. |
+| `GRADIUM_VOICE_ID_1` | no | Voice of the first host, default `jtEKaLYNn6iif5PR`. |
+| `GRADIUM_VOICE_ID_2` | no | Voice of the second host, default `KWJiFWu2O9nMPYcR`. |
+| `GRADIUM_SPEAKER_1_NAME` | no | First host's name, default `Sydney`. Opens every reply. |
+| `GRADIUM_SPEAKER_2_NAME` | no | Second host's name, default `John`. |
 | `PORT` | no | FastAPI port, default `8000`. |
 
 ```bash
@@ -137,7 +137,7 @@ token = generate_convo_ai_token(
 
 ### Speakers
 
-`gradium_config_from_env()` reads `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2` and the optional names, and returns `[GradiumSpeaker(name=..., voice_id=...), GradiumSpeaker(...)]`. It raises `ValueError` naming every missing setting, and rejects names that contain braces or are identical.
+`gradium_config_from_env()` requires `GRADIUM_API_KEY` and picks the two speakers, returning `[GradiumSpeaker(name=..., voice_id=...), GradiumSpeaker(...)]`. Voices default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`); the optional env vars override them and blank values count as unset. This function is the one place to swap in another source (per-user choice, database, UI picker): the SDK just takes a `speakers` list. It raises `ValueError` if the key is missing, and rejects names that contain braces or are identical.
 
 ### Building and starting the agent
 
@@ -179,7 +179,7 @@ Imports: `from agora_agent import Area, AsyncAgora`, `from agora_agent.agentkit 
 
 ### Prompt and greeting
 
-`build_system_prompt(first, second)` gives each host a short persona and the format rules: put the speaker's name in braces before their words (`{Harper} Hi! {Nolan} Hello.`), start every reply with the first speaker, use only the two names in braces and no other braces, and keep replies short and spoken with no markdown. `build_greeting` returns `{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?`. Cascaded pipelines speak the greeting through the TTS, so it is tagged too.
+`build_system_prompt(first, second)` gives each host a short persona and the format rules: put the speaker's name in braces before their words (`{Sydney} Hi! {John} Hello.`), start every reply with the first speaker, use only the two names in braces and no other braces, and keep replies short and spoken with no markdown. `build_greeting` returns `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`. Cascaded pipelines speak the greeting through the TTS, so it is tagged too.
 
 ### What the SDK does for you
 
@@ -240,7 +240,7 @@ All successful responses are `{ "code": 0, "msg": "success", "data": ... }`.
 | ------ | ---- |
 | Personas and format rules | `build_system_prompt` in `server/src/agent.py`. Keep the tag rules. |
 | Greeting | `build_greeting` in `server/src/agent.py`. Keep it tagged. |
-| Voices and names | `GRADIUM_VOICE_ID_1/2`, `GRADIUM_SPEAKER_1/2_NAME` in `server/.env`. |
+| Voices and names | `GRADIUM_VOICE_ID_1/2`, `GRADIUM_SPEAKER_1/2_NAME` in `server/.env`, or edit `gradium_config_from_env`. |
 | LLM model | `MANAGED_LLM_MODEL` (Agora-managed: `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). |
 | ASR language | `ASR_LANGUAGE`. |
 | Idle timeout and session length | `idle_timeout` and `expires_in` in `create_async_session`. |

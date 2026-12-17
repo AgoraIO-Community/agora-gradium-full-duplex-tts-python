@@ -35,7 +35,7 @@ bun run setup
 1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-python` and `cd agora-gradium-two-voice-python`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
-4. Fill in `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`.
+4. Fill in `GRADIUM_API_KEY` in `server/.env`.
 
 Run `cp` first: `agora project env write` on a clone without an env file writes only the two Agora keys and no Gradium lines.
 
@@ -47,11 +47,11 @@ Run `cp` first: `agora project env write` on a clone without an env file writes 
 AGORA_APP_ID=your_agora_app_id
 AGORA_APP_CERTIFICATE=your_agora_app_certificate
 GRADIUM_API_KEY=your_gradium_api_key
-GRADIUM_VOICE_ID_1=your_first_gradium_voice_id
-GRADIUM_VOICE_ID_2=your_second_gradium_voice_id
 PORT=8000
-# GRADIUM_SPEAKER_1_NAME=Harper
-# GRADIUM_SPEAKER_2_NAME=Nolan
+# GRADIUM_VOICE_ID_1=jtEKaLYNn6iif5PR
+# GRADIUM_SPEAKER_1_NAME=Sydney
+# GRADIUM_VOICE_ID_2=KWJiFWu2O9nMPYcR
+# GRADIUM_SPEAKER_2_NAME=John
 ```
 
 | Variable                 | Process              | Required | Notes                                                                 |
@@ -59,10 +59,10 @@ PORT=8000
 | `AGORA_APP_ID`           | Python (server)      | Yes      | Loaded by `Agent.__init__` via `os.environ`.                          |
 | `AGORA_APP_CERTIFICATE`  | Python (server)      | Yes      | Server-only.                                                          |
 | `GRADIUM_API_KEY`        | Python (server)      | Yes      | Gradium API key. Server-only.                                         |
-| `GRADIUM_VOICE_ID_1`     | Python (server)      | Yes      | Gradium voice for the first speaker.                                  |
-| `GRADIUM_VOICE_ID_2`     | Python (server)      | Yes      | Gradium voice for the second speaker.                                 |
-| `GRADIUM_SPEAKER_1_NAME` | Python (server)      | No       | Default `Harper`. Opens every reply. No braces; must differ from 2.   |
-| `GRADIUM_SPEAKER_2_NAME` | Python (server)      | No       | Default `Nolan`.                                                      |
+| `GRADIUM_VOICE_ID_1`     | Python (server)      | No       | Default `jtEKaLYNn6iif5PR`. Gradium voice for the first speaker.      |
+| `GRADIUM_VOICE_ID_2`     | Python (server)      | No       | Default `KWJiFWu2O9nMPYcR`. Gradium voice for the second speaker.     |
+| `GRADIUM_SPEAKER_1_NAME` | Python (server)      | No       | Default `Sydney`. Opens every reply. No braces; must differ from 2.   |
+| `GRADIUM_SPEAKER_2_NAME` | Python (server)      | No       | Default `John`.                                                      |
 | `PORT`                   | Python (server)      | No       | Default `8000` (`server.py`).                                          |
 | `AGENT_BACKEND_URL`      | Next build (web)     | Yes for rewrites | Empty/missing → no `/api/*` rewrites registered. Required by `web/scripts/doctor.ts`. |
 | `NEXT_PUBLIC_AGENT_UID`  | Browser (web)        | No       | Optional UID override read in `ConversationComponent.tsx`.            |

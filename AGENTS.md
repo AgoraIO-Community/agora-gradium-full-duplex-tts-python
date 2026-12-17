@@ -26,7 +26,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Web API facade: Next rewrites in `web/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
 - Default agent config: cascaded pipeline. `AresSTT` (Agora ASR, `en-US` via the turn detection language), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no key, URL or vendor; the SDK sends it as `preset: openai_gpt_4o_mini`), and `GradiumTTS(speakers=[...])` with two speakers. The SDK routes sessions with Gradium speakers to the preview endpoint (`PreviewFeatures.GRADIUM_SPEAKERS`)
-- Requires `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2`; `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` default to Harper and Nolan
+- Requires only `GRADIUM_API_KEY`; `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` default to `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR` and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` to Sydney and John. Voice selection lives in `gradium_config_from_env`
 - SDK: `agora-agents` 2.21.0+ (see `server/requirements.txt` for how it is pinned)
 - The system prompt and greeting are built from the speaker names (`build_system_prompt`, `build_greeting`) and use `{Name}` tags; the web client turns those tags into speaker labels with `web/src/lib/speaker-tags.ts`
 - Stop-by-ID fallback must go through `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])`; `client.stop_agent()` only reaches production

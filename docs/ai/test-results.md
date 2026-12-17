@@ -21,7 +21,7 @@ Verification record, 2026-12-17.
 
 ## Startup without Gradium settings
 
-Started `server/src/server.py` with only the Agora values set. The process stayed up, logged `configuration error: missing required Gradium settings: GRADIUM_API_KEY, GRADIUM_VOICE_ID_1, GRADIUM_VOICE_ID_2 (set them in server/.env)`, and `GET /get_config` returned 500 with the same message.
+Started `server/src/server.py` with only the Agora values set. The process stayed up, logged `configuration error: missing required Gradium settings: GRADIUM_API_KEY (set it in server/.env)`, and `GET /get_config` returned 500 with the same message.
 
 ## Not yet verified
 

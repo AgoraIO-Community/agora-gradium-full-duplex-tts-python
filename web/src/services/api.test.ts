@@ -33,9 +33,9 @@ test('getConfig hits /api/get_config with query and returns data', async () => {
 })
 
 test('startAgent posts the payload and returns agent_id and speakers', async () => {
-  mockFetch(200, { code: 0, msg: 'success', data: { agent_id: 'agent-1', speakers: ['Harper', 'Nolan'] } })
+  mockFetch(200, { code: 0, msg: 'success', data: { agent_id: 'agent-1', speakers: ['Sydney', 'John'] } })
   const result = await startAgent('ch', 111, 222)
-  expect(result).toEqual({ agentId: 'agent-1', speakers: ['Harper', 'Nolan'] })
+  expect(result).toEqual({ agentId: 'agent-1', speakers: ['Sydney', 'John'] })
   expect(lastCall.url).toContain('/api/startAgent')
   expect(lastCall.init?.method).toBe('POST')
   expect(JSON.parse(String(lastCall.init?.body))).toEqual({

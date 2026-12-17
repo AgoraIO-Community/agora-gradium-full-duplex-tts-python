@@ -27,41 +27,67 @@ def test_agent_requires_agora_env(fake_env, monkeypatch, missing):
         agent.Agent()
 
 
-@pytest.mark.parametrize("missing", ["GRADIUM_API_KEY", "GRADIUM_VOICE_ID_1", "GRADIUM_VOICE_ID_2"])
-def test_agent_requires_gradium_env(fake_env, monkeypatch, missing):
-    monkeypatch.setenv(missing, "  ")
-    agent = _fresh_agent_module()
-    with pytest.raises(ValueError, match=missing):
-        agent.Agent()
-
-
-def test_agent_reports_all_missing_gradium_settings(fake_env, monkeypatch):
-    for key in ("GRADIUM_API_KEY", "GRADIUM_VOICE_ID_1", "GRADIUM_VOICE_ID_2"):
-        monkeypatch.delenv(key, raising=False)
+@pytest.mark.parametrize("value", ["", "  "])
+def test_agent_requires_gradium_api_key(fake_env, monkeypatch, value):
+    monkeypatch.setenv("GRADIUM_API_KEY", value)
     agent = _fresh_agent_module()
     with pytest.raises(ValueError) as excinfo:
         agent.Agent()
-    assert str(excinfo.value) == (
-        "missing required Gradium settings: GRADIUM_API_KEY, GRADIUM_VOICE_ID_1, "
-        "GRADIUM_VOICE_ID_2 (set them in server/.env)"
-    )
+    assert str(excinfo.value) == "missing required Gradium settings: GRADIUM_API_KEY (set it in server/.env)"
 
 
-def test_default_speaker_names(fake_env):
+def test_agent_requires_gradium_api_key_when_unset(fake_env, monkeypatch):
+    monkeypatch.delenv("GRADIUM_API_KEY", raising=False)
+    agent = _fresh_agent_module()
+    with pytest.raises(ValueError, match="GRADIUM_API_KEY"):
+        agent.Agent()
+
+
+DEFAULT_SPEAKERS = [("Sydney", "jtEKaLYNn6iif5PR"), ("John", "KWJiFWu2O9nMPYcR")]
+OVERRIDE_KEYS = (
+    "GRADIUM_VOICE_ID_1",
+    "GRADIUM_VOICE_ID_2",
+    "GRADIUM_SPEAKER_1_NAME",
+    "GRADIUM_SPEAKER_2_NAME",
+)
+
+
+def test_default_speakers_when_unset(fake_env):
     agent = _fresh_agent_module()
     instance = agent.Agent()
     assert instance.gradium_api_key == "gradium-key"
-    assert [(s.name, s.voice_id) for s in instance.speakers] == [
-        ("Harper", "voice-one"),
-        ("Nolan", "voice-two"),
-    ]
+    assert [(s.name, s.voice_id) for s in instance.speakers] == DEFAULT_SPEAKERS
 
 
-def test_custom_speaker_names(fake_env, monkeypatch):
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_default_speakers_when_blank(fake_env, monkeypatch, blank):
+    for key in OVERRIDE_KEYS:
+        monkeypatch.setenv(key, blank)
+    agent = _fresh_agent_module()
+    assert [(s.name, s.voice_id) for s in agent.Agent().speakers] == DEFAULT_SPEAKERS
+
+
+def test_overrides_are_applied(fake_env, monkeypatch):
+    monkeypatch.setenv("GRADIUM_VOICE_ID_1", " voice-one ")
+    monkeypatch.setenv("GRADIUM_VOICE_ID_2", "voice-two")
     monkeypatch.setenv("GRADIUM_SPEAKER_1_NAME", " Ivy ")
     monkeypatch.setenv("GRADIUM_SPEAKER_2_NAME", "Max")
     agent = _fresh_agent_module()
-    assert agent.Agent().speaker_names == ["Ivy", "Max"]
+    instance = agent.Agent()
+    assert [(s.name, s.voice_id) for s in instance.speakers] == [
+        ("Ivy", "voice-one"),
+        ("Max", "voice-two"),
+    ]
+    assert instance.speaker_names == ["Ivy", "Max"]
+
+
+def test_overrides_are_independent(fake_env, monkeypatch):
+    monkeypatch.setenv("GRADIUM_VOICE_ID_2", "voice-two")
+    agent = _fresh_agent_module()
+    assert [(s.name, s.voice_id) for s in agent.Agent().speakers] == [
+        ("Sydney", "jtEKaLYNn6iif5PR"),
+        ("John", "voice-two"),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -69,7 +95,7 @@ def test_custom_speaker_names(fake_env, monkeypatch):
     [
         ("{Ivy}", "Max", "GRADIUM_SPEAKER_1_NAME"),
         ("Max", "Max", "must differ"),
-        ("", "Harper", "must differ"),
+        ("", "Sydney", "must differ"),
     ],
 )
 def test_invalid_speaker_names(fake_env, monkeypatch, first, second, match):
@@ -91,10 +117,10 @@ def test_system_prompt_and_greeting_use_speaker_tags():
         "no markdown",
     ):
         assert expected in prompt
-    assert "Harper" not in prompt and "Nolan" not in prompt
+    assert "Sydney" not in prompt and "John" not in prompt
     assert (
-        agent.build_greeting("Harper", "Nolan")
-        == "{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?"
+        agent.build_greeting("Sydney", "John")
+        == "{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?"
     )
 
 
@@ -129,7 +155,7 @@ def test_start_sends_two_voice_gradium_pipeline_to_preview_endpoint(fake_env):
         "agent_id": "agent-xyz",
         "channel_name": "room-1",
         "status": "started",
-        "speakers": ["Harper", "Nolan"],
+        "speakers": ["Sydney", "John"],
     }
 
     # Preview route: preview base URL and the Gradium speakers gate.
@@ -151,9 +177,9 @@ def test_start_sends_two_voice_gradium_pipeline_to_preview_endpoint(fake_env):
     llm = props["llm"]
     for key in ("api_key", "url", "vendor", "params"):
         assert key not in llm, f"managed llm must not send {key}"
-    assert llm["greeting_message"] == agent.build_greeting("Harper", "Nolan")
+    assert llm["greeting_message"] == agent.build_greeting("Sydney", "John")
     assert llm["system_messages"] == [
-        {"role": "system", "content": agent.build_system_prompt("Harper", "Nolan")}
+        {"role": "system", "content": agent.build_system_prompt("Sydney", "John")}
     ]
 
     # TTS: Gradium with two speakers in order, and no single voice_id.
@@ -162,8 +188,8 @@ def test_start_sends_two_voice_gradium_pipeline_to_preview_endpoint(fake_env):
     assert tts["params"]["api_key"] == "gradium-key"
     assert "voice_id" not in tts["params"]
     assert tts["params"]["speakers"] == [
-        {"name": "Harper", "voice_id": "voice-one"},
-        {"name": "Nolan", "voice_id": "voice-two"},
+        {"name": "Sydney", "voice_id": "jtEKaLYNn6iif5PR"},
+        {"name": "John", "voice_id": "KWJiFWu2O9nMPYcR"},
     ]
 
     assert props["advanced_features"]["enable_rtm"] is True

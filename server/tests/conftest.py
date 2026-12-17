@@ -19,12 +19,15 @@ FAKE_ENV = {
     "AGORA_APP_ID": "0123456789abcdef0123456789abcdef",
     "AGORA_APP_CERTIFICATE": "fedcba9876543210fedcba9876543210",
     "GRADIUM_API_KEY": "gradium-key",
-    "GRADIUM_VOICE_ID_1": "voice-one",
-    "GRADIUM_VOICE_ID_2": "voice-two",
 }
 
 # Optional settings that must not leak in from the developer's shell.
-OPTIONAL_ENV = ("GRADIUM_SPEAKER_1_NAME", "GRADIUM_SPEAKER_2_NAME")
+OPTIONAL_ENV = (
+    "GRADIUM_VOICE_ID_1",
+    "GRADIUM_VOICE_ID_2",
+    "GRADIUM_SPEAKER_1_NAME",
+    "GRADIUM_SPEAKER_2_NAME",
+)
 
 
 @pytest.fixture
@@ -53,7 +56,7 @@ class FakeAgent:
             "agent_id": f"fake-agent-{agent_uid}",
             "channel_name": channel_name,
             "status": "started",
-            "speakers": ["Harper", "Nolan"],
+            "speakers": ["Sydney", "John"],
         }
 
     async def stop(self, agent_id):

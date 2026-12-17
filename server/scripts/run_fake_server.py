@@ -18,7 +18,7 @@ class FakeAgent:
             "agent_id": agent_id,
             "channel_name": channel_name,
             "status": "started",
-            "speakers": ["Harper", "Nolan"],
+            "speakers": ["Sydney", "John"],
         }
 
     async def stop(self, agent_id: str):

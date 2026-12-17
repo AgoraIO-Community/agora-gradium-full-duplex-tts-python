@@ -78,7 +78,7 @@ Cascaded pipeline:
 | ----- | ----- |
 | ASR | `AresSTT()` (Agora ASR, no key). Language `en-US`, sent as `asr.language` from `turn_detection={"language": ASR_LANGUAGE}` |
 | LLM | `OpenAI(model="gpt-4o-mini")`, Agora-managed: no key, URL or vendor. The SDK sends it as top-level `preset: openai_gpt_4o_mini` |
-| TTS | `GradiumTTS(api_key=GRADIUM_API_KEY, speakers=[GradiumSpeaker(...), GradiumSpeaker(...)])` from `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` (default Harper, Nolan) |
+| TTS | `GradiumTTS(api_key=GRADIUM_API_KEY, speakers=[GradiumSpeaker(...), GradiumSpeaker(...)])` from `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` (default Sydney `jtEKaLYNn6iif5PR`, John `KWJiFWu2O9nMPYcR`) |
 | Prompt / greeting | `build_system_prompt(first, second)` and `build_greeting(first, second)`, both using `{Name}` tags |
 
 The SDK (`agora-agents` 2.21.0+) routes sessions whose `tts` is Gradium with a non-empty `speakers` list to the preview endpoint (`agora-feature` = `PreviewFeatures.GRADIUM_SPEAKERS`). `Agent.stop` falls back to `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])` for unknown agent IDs. `/startAgent` returns `speakers` (names, in order) so the web client can label transcript segments.

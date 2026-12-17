@@ -38,8 +38,8 @@ When a Gradium setting is missing, the server still starts; every route returns 
 
 | Scope                  | Variable                                  |
 | ---------------------- | ----------------------------------------- |
-| Python server (required) | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2` |
-| Python server (optional) | `PORT`, `GRADIUM_SPEAKER_1_NAME` (default `Harper`), `GRADIUM_SPEAKER_2_NAME` (default `Nolan`) |
+| Python server (required) | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY` |
+| Python server (optional) | `PORT`, `GRADIUM_VOICE_ID_1` (default `jtEKaLYNn6iif5PR`), `GRADIUM_VOICE_ID_2` (default `KWJiFWu2O9nMPYcR`), `GRADIUM_SPEAKER_1_NAME` (default `Sydney`), `GRADIUM_SPEAKER_2_NAME` (default `John`) |
 | Next build             | `AGENT_BACKEND_URL`                       |
 | Browser                | `NEXT_PUBLIC_AGENT_UID` (optional)        |
 
@@ -107,7 +107,7 @@ agent_id = await session.start()
 - `MESSAGE_SAL_STATUS` — `{ status, timestamp }`
 - `AGENT_ERROR` — SDK error info
 
-Agent `TRANSCRIPT_UPDATED` text contains the `{Name}` tags the LLM wrote, for example `{Harper} Hi! {Nolan} Hello.` `QuickstartTranscriptPanel` runs it through `parseSpeakerSegments(text, speakers)` (`web/src/lib/speaker-tags.ts`), which returns `{ speaker, text }[]`: untagged text goes to the first speaker, braces are stripped, and an unfinished trailing tag is hidden while text streams.
+Agent `TRANSCRIPT_UPDATED` text contains the `{Name}` tags the LLM wrote, for example `{Sydney} Hi! {John} Hello.` `QuickstartTranscriptPanel` runs it through `parseSpeakerSegments(text, speakers)` (`web/src/lib/speaker-tags.ts`), which returns `{ speaker, text }[]`: untagged text goes to the first speaker, braces are stripped, and an unfinished trailing tag is hidden while text streams.
 
 `ConversationComponent.tsx` also attaches a raw RTM `message` listener as a fallback for the same `message.error` / `message.sal_status` payloads.
 

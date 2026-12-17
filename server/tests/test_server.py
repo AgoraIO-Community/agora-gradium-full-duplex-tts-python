@@ -35,7 +35,7 @@ def test_start_agent_calls_agent_and_returns_shape(client):
         "agent_id": "fake-agent-111",
         "channel_name": "ch",
         "status": "started",
-        "speakers": ["Harper", "Nolan"],
+        "speakers": ["Sydney", "John"],
     }
     assert client.fake_agent.started == [("ch", 111, 222, None)]
 

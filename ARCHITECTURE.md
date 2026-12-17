@@ -44,7 +44,7 @@ Frontend: POST /api/startAgent { channelName, rtcUid, userUid }
 
 ```
 User audio → RTC
-  → Agora ASR (Ares) → managed OpenAI LLM writes "{Harper} ... {Nolan} ..."
+  → Agora ASR (Ares) → managed OpenAI LLM writes "{Sydney} ... {John} ..."
   → Gradium TTS speaks each tagged part in that speaker's voice (preview endpoint)
   → Agent audio + RTM transcript events (tags included)
   → Web app splits agent text by {Name} tag and labels each bubble

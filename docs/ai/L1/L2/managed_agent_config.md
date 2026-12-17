@@ -15,7 +15,7 @@ from agora_agent import Area, AsyncAgora
 from agora_agent.agentkit import Agent as AgoraAgent
 from agora_agent.agentkit.vendors import AresSTT, GradiumSpeaker, GradiumTTS, OpenAI
 
-# --- at __init__ time (GRADIUM_API_KEY, GRADIUM_VOICE_ID_1, GRADIUM_VOICE_ID_2 required) ---
+# --- at __init__ time (only GRADIUM_API_KEY required; voices default to Sydney / John) ---
 self.gradium_api_key, self.speakers = gradium_config_from_env()
 self.client = client or AsyncAgora(area=Area.US, app_id=self.app_id, app_certificate=self.app_certificate)
 
@@ -63,7 +63,7 @@ Edit `build_greeting(first, second)`. Cascaded pipelines speak the greeting thro
 
 ### Change the voices or names
 
-Set `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2`, and optionally `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` in `server/.env`. `gradium_config_from_env` rejects names with braces and identical names.
+Voices default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Optionally set `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2`, `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` in `server/.env`, or change `gradium_config_from_env` to pick voices another way (per-user choice, database, UI picker). `gradium_config_from_env` rejects names with braces and identical names.
 
 ### Change the LLM or ASR language
 
@@ -96,7 +96,7 @@ Do not hold per-request state on `Agent`. If you need correlation, use the retur
     "agent_id": "string",
     "channel_name": "string",
     "status": "started",
-    "speakers": ["Harper", "Nolan"]
+    "speakers": ["Sydney", "John"]
   }
 }
 ```
@@ -122,7 +122,7 @@ bun run verify:web:api
 
 | Symptom                                                | Cause                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Routes return `500 Service not configured: ...`       | Missing `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` or `GRADIUM_VOICE_ID_2`, or an invalid speaker name; `Agent()` raises `ValueError` at import, `agent` stays `None`, and the detail names the problem. |
+| Routes return `500 Service not configured: ...`       | Missing `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, or `GRADIUM_API_KEY`, or an invalid speaker name; `Agent()` raises `ValueError` at import, `agent` stays `None`, and the detail names the problem. |
 | `400` from `/startAgent` on a valid request            | `Agent.start` raised `ValueError` — usually missing UID fields.         |
 | Agent joins but never speaks                           | Wrong Gradium API key or voice ID.                                       |
 | Only one voice speaks, or braces are read aloud        | The LLM did not follow the tag format; check `build_system_prompt`.      |

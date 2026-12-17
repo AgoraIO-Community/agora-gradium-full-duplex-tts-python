@@ -24,32 +24,37 @@ MANAGED_LLM_MODEL = "gpt-4o-mini"
 # turn detection language as asr.language.
 ASR_LANGUAGE = "en-US"
 
-DEFAULT_SPEAKER_1_NAME = "Harper"
-DEFAULT_SPEAKER_2_NAME = "Nolan"
+# Default co-hosts. Voice IDs are public identifiers, not secrets, so they are
+# hard-coded here and can be overridden with GRADIUM_VOICE_ID_1/2 and
+# GRADIUM_SPEAKER_1_NAME/2_NAME.
+DEFAULT_SPEAKER_1_NAME = "Sydney"
+DEFAULT_SPEAKER_1_VOICE_ID = "jtEKaLYNn6iif5PR"  # flagship, feminine, en-US, joyful and airy
+DEFAULT_SPEAKER_2_NAME = "John"
+DEFAULT_SPEAKER_2_VOICE_ID = "KWJiFWu2O9nMPYcR"  # flagship, masculine, en-US, warm low radio-broadcaster
+
+
+def _env_or(key: str, default: str) -> str:
+    """An env value with whitespace trimmed. Empty or blank values count as unset."""
+    return (os.getenv(key) or "").strip() or default
 
 
 def gradium_config_from_env() -> Tuple[str, List[GradiumSpeaker]]:
-    """Read the Gradium key and the two speakers. Names default to Harper and Nolan."""
+    """Read the Gradium key and pick the two speakers.
+
+    This function is the one place that decides which voices the agent uses.
+    To pick voices another way (a per-user choice, a database lookup, a UI
+    picker), replace the speaker selection below: the SDK just takes a list of
+    GradiumSpeaker objects, each with a name and a Gradium voice ID.
+
+    Only GRADIUM_API_KEY is required. Empty or whitespace-only values count as
+    unset, so a blank line in .env falls back to the default.
+    """
     api_key = (os.getenv("GRADIUM_API_KEY") or "").strip()
-    voice_1 = (os.getenv("GRADIUM_VOICE_ID_1") or "").strip()
-    voice_2 = (os.getenv("GRADIUM_VOICE_ID_2") or "").strip()
+    if not api_key:
+        raise ValueError("missing required Gradium settings: GRADIUM_API_KEY (set it in server/.env)")
 
-    missing = [
-        name
-        for name, value in (
-            ("GRADIUM_API_KEY", api_key),
-            ("GRADIUM_VOICE_ID_1", voice_1),
-            ("GRADIUM_VOICE_ID_2", voice_2),
-        )
-        if not value
-    ]
-    if missing:
-        raise ValueError(
-            f"missing required Gradium settings: {', '.join(missing)} (set them in server/.env)"
-        )
-
-    name_1 = (os.getenv("GRADIUM_SPEAKER_1_NAME") or "").strip() or DEFAULT_SPEAKER_1_NAME
-    name_2 = (os.getenv("GRADIUM_SPEAKER_2_NAME") or "").strip() or DEFAULT_SPEAKER_2_NAME
+    name_1 = _env_or("GRADIUM_SPEAKER_1_NAME", DEFAULT_SPEAKER_1_NAME)
+    name_2 = _env_or("GRADIUM_SPEAKER_2_NAME", DEFAULT_SPEAKER_2_NAME)
     for env_name, value in (("GRADIUM_SPEAKER_1_NAME", name_1), ("GRADIUM_SPEAKER_2_NAME", name_2)):
         if "{" in value or "}" in value:
             raise ValueError(f'{env_name} "{value}" must not contain {{ or }}')
@@ -59,8 +64,8 @@ def gradium_config_from_env() -> Tuple[str, List[GradiumSpeaker]]:
         )
 
     return api_key, [
-        GradiumSpeaker(name=name_1, voice_id=voice_1),
-        GradiumSpeaker(name=name_2, voice_id=voice_2),
+        GradiumSpeaker(name=name_1, voice_id=_env_or("GRADIUM_VOICE_ID_1", DEFAULT_SPEAKER_1_VOICE_ID)),
+        GradiumSpeaker(name=name_2, voice_id=_env_or("GRADIUM_VOICE_ID_2", DEFAULT_SPEAKER_2_VOICE_ID)),
     ]
 
 

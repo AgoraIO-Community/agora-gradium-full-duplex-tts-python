@@ -21,7 +21,7 @@ Edit `server/src/agent.py`:
 
 - **Prompt:** edit `build_system_prompt(first, second)`. Keep the `{Name}` tag rules (first speaker opens every reply, no other braces or markdown); Gradium switches voice on those tags and the web client labels transcript bubbles from them.
 - **Greeting:** edit `build_greeting(first, second)`. The cascaded pipeline speaks it through Gradium, so keep it tagged.
-- **Speakers / voices:** set `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` in `server/.env`.
+- **Speakers / voices:** defaults are Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Override with `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` in `server/.env`, or change `gradium_config_from_env` in `server/src/agent.py` to pick voices another way (per-user choice, database, UI picker).
 - **ASR language:** change `ASR_LANGUAGE` (sent as `asr.language` through the turn detection language).
 - **LLM model:** change `MANAGED_LLM_MODEL` to another Agora-managed OpenAI model (`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). Any other model needs an OpenAI key and URL (BYOK).
 - **TTS:** `GradiumTTS(api_key=..., speakers=[...])`. Do not also set `voice_id`; dropping `speakers` moves the session back to the production endpoint.
