@@ -1,0 +1,245 @@
+"""
+Agent
+
+High-level API for managing Agora Conversational AI Agents.
+"""
+import logging
+import os
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+from agora_agent import Area, AsyncAgora
+from agora_agent.agentkit import Agent as AgoraAgent
+from agora_agent import generate_convo_ai_token
+from agora_agent.agentkit.preview import PreviewFeatures, create_preview_session_clients
+from agora_agent.agentkit.vendors import AresSTT, GradiumSpeaker, GradiumTTS, OpenAI
+
+logger = logging.getLogger("uvicorn.error")
+
+# An Agora-managed OpenAI model: Agora supplies the OpenAI credentials, so the
+# recipe sends no OpenAI key, URL or vendor.
+MANAGED_LLM_MODEL = "gpt-4o-mini"
+
+# The language Agora's built-in ASR (Ares) listens for. AgentKit sends the
+# turn detection language as asr.language.
+ASR_LANGUAGE = "en-US"
+
+DEFAULT_SPEAKER_1_NAME = "Harper"
+DEFAULT_SPEAKER_2_NAME = "Nolan"
+
+
+def gradium_config_from_env() -> Tuple[str, List[GradiumSpeaker]]:
+    """Read the Gradium key and the two speakers. Names default to Harper and Nolan."""
+    api_key = (os.getenv("GRADIUM_API_KEY") or "").strip()
+    voice_1 = (os.getenv("GRADIUM_VOICE_ID_1") or "").strip()
+    voice_2 = (os.getenv("GRADIUM_VOICE_ID_2") or "").strip()
+
+    missing = [
+        name
+        for name, value in (
+            ("GRADIUM_API_KEY", api_key),
+            ("GRADIUM_VOICE_ID_1", voice_1),
+            ("GRADIUM_VOICE_ID_2", voice_2),
+        )
+        if not value
+    ]
+    if missing:
+        raise ValueError(
+            f"missing required Gradium settings: {', '.join(missing)} (set them in server/.env)"
+        )
+
+    name_1 = (os.getenv("GRADIUM_SPEAKER_1_NAME") or "").strip() or DEFAULT_SPEAKER_1_NAME
+    name_2 = (os.getenv("GRADIUM_SPEAKER_2_NAME") or "").strip() or DEFAULT_SPEAKER_2_NAME
+    for env_name, value in (("GRADIUM_SPEAKER_1_NAME", name_1), ("GRADIUM_SPEAKER_2_NAME", name_2)):
+        if "{" in value or "}" in value:
+            raise ValueError(f'{env_name} "{value}" must not contain {{ or }}')
+    if name_1 == name_2:
+        raise ValueError(
+            f'GRADIUM_SPEAKER_1_NAME and GRADIUM_SPEAKER_2_NAME must differ (both are "{name_1}")'
+        )
+
+    return api_key, [
+        GradiumSpeaker(name=name_1, voice_id=voice_1),
+        GradiumSpeaker(name=name_2, voice_id=voice_2),
+    ]
+
+
+def build_system_prompt(first: str, second: str) -> str:
+    """Describe the two co-hosts and the {Name} tag format Gradium uses to switch voices."""
+    return f"""You are two friendly co-hosts on a live voice call, answering the caller together.
+
+{first} is warm and curious. {first} opens every reply, reacts to what the caller said, and keeps the conversation moving.
+{second} is dry, witty and practical. {second} adds a concrete detail, a quick example, or a light joke.
+
+Format rules, which you must always follow:
+- Put the speaker's name in braces before their words, for example: {{{first}}} Hi! {{{second}}} Hello.
+- Every reply starts with {{{first}}}. Usually both of you speak, one or two short sentences each.
+- Only use the names {first} and {second} in braces. Never use braces for anything else.
+- This is spoken audio: keep replies short and conversational, and use no markdown, lists, emoji or special formatting.
+
+Answer questions directly and never invent facts. If you do not know something, say so briefly. Ask at most one question per reply."""
+
+
+def build_greeting(first: str, second: str) -> str:
+    """The tagged greeting. The cascaded pipeline speaks it through the TTS."""
+    return f"{{{first}}} Hi, I'm {first}. {{{second}}} And I'm {second}. What should we talk about?"
+
+
+class Agent:
+    """
+    High-level wrapper for Agora Conversational AI Agent operations.
+    
+    Uses AgentSession for full lifecycle management (start/stop),
+    which handles Token007 authentication automatically.
+    """
+    
+    def __init__(self, client: Optional[AsyncAgora] = None):
+        self.app_id = os.getenv("AGORA_APP_ID")
+        self.app_certificate = os.getenv("AGORA_APP_CERTIFICATE")
+
+        if not self.app_id or not self.app_certificate:
+            raise ValueError("AGORA_APP_ID and AGORA_APP_CERTIFICATE are required")
+
+        # The first speaker opens every reply.
+        self.gradium_api_key, self.speakers = gradium_config_from_env()
+
+        self.client = client or AsyncAgora(
+            area=Area.US,
+            app_id=self.app_id,
+            app_certificate=self.app_certificate,
+        )
+
+        # Track active sessions by agent_id
+        self._sessions: Dict[str, Any] = {}
+
+    @property
+    def speaker_names(self) -> List[str]:
+        return [speaker.name for speaker in self.speakers]
+
+    async def start(
+        self,
+        channel_name: str,
+        agent_uid: int,
+        user_uid: int,
+        output_audio_codec: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Start a cascaded agent: Ares ASR, managed OpenAI and two-voice Gradium TTS."""
+        if not channel_name or not str(channel_name).strip():
+            raise ValueError("channel_name is required and cannot be empty")
+        if agent_uid <= 0:
+            raise ValueError("agent_uid is required and cannot be empty")
+        if user_uid <= 0:
+            raise ValueError("user_uid is required and cannot be empty")
+
+        first, second = self.speaker_names[0], self.speaker_names[1]
+
+        parameters = {
+            "data_channel": "rtm",
+            "enable_error_message": True,
+            "enable_metrics": True,
+        }
+        if isinstance(output_audio_codec, str) and output_audio_codec.strip():
+            parameters["output_audio_codec"] = output_audio_codec.strip()
+
+        # Cascaded pipeline: Agora's built-in ASR (Ares), an Agora-managed OpenAI
+        # model and Gradium TTS with two speakers. Because the resolved tts block
+        # is Gradium with a non-empty speakers list, the SDK routes the whole
+        # session to the Conversational AI preview endpoint.
+        # RTM delivers transcripts, agent state, metrics and errors to the browser.
+        agora_agent = (
+            AgoraAgent(
+                client=self.client,
+                advanced_features={"enable_rtm": True},
+                parameters=parameters,
+                turn_detection={"language": ASR_LANGUAGE},
+            )
+            .with_stt(AresSTT())
+            .with_llm(
+                OpenAI(
+                    model=MANAGED_LLM_MODEL,
+                    greeting_message=build_greeting(first, second),
+                    system_messages=[{"role": "system", "content": build_system_prompt(first, second)}],
+                )
+            )
+            .with_tts(GradiumTTS(api_key=self.gradium_api_key, speakers=self.speakers))
+        )
+
+        session = agora_agent.create_async_session(
+            channel=channel_name,
+            agent_uid=str(agent_uid),
+            remote_uids=[str(user_uid)],
+            enable_string_uid=False,
+            idle_timeout=30,
+            expires_in=3600,
+        )
+
+        logger.info(
+            "Starting Agora agent channel=%s agent_uid=%s user_uid=%s",
+            channel_name,
+            agent_uid,
+            user_uid,
+        )
+
+        try:
+            agent_id = await session.start()
+        except Exception:
+            logger.exception(
+                "Failed to start Agora agent channel=%s agent_uid=%s user_uid=%s",
+                channel_name,
+                agent_uid,
+                user_uid,
+            )
+            raise
+
+        # Save session for later stop
+        self._sessions[agent_id] = session
+
+        logger.info(
+            "Started Agora agent agent_id=%s channel=%s agent_uid=%s user_uid=%s",
+            agent_id,
+            channel_name,
+            agent_uid,
+            user_uid,
+        )
+        
+        return {
+            "agent_id": agent_id,
+            "channel_name": channel_name,
+            "status": "started",
+            "speakers": self.speaker_names,
+        }
+
+    async def stop(self, agent_id: str) -> None:
+        """Stop a running agent. Falls back to the stateless client path."""
+        if not agent_id or not str(agent_id).strip():
+            raise ValueError("agent_id is required and cannot be empty")
+
+        session = self._sessions.pop(agent_id, None)
+        if session:
+            try:
+                await session.stop()
+                logger.info("Stopped Agora agent from active session agent_id=%s", agent_id)
+                return
+            except Exception:
+                # Fall back to the stateless SDK path if the in-memory session is stale.
+                logger.warning(
+                    "Failed to stop Agora agent from active session; falling back to stop by ID through the preview route agent_id=%s",
+                    agent_id,
+                    exc_info=True,
+                )
+
+        # client.stop_agent() targets the production endpoint, which does not
+        # know about preview agents. Stop by ID through the preview route.
+        logger.info("Stopping preview agent by ID agent_id=%s", agent_id)
+        agents, _ = create_preview_session_clients(self.client, [PreviewFeatures.GRADIUM_SPEAKERS])
+        token = generate_convo_ai_token(
+            app_id=self.app_id,
+            app_certificate=self.app_certificate,
+            channel_name="stop",
+            uid=0,
+        )
+        await agents.stop(
+            self.app_id,
+            agent_id,
+            request_options={"additional_headers": {"Authorization": f"agora token={token}"}},
+        )
