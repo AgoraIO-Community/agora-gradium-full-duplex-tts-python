@@ -7,6 +7,7 @@ without calling Agora.
 import asyncio
 import json
 import sys
+from pathlib import Path
 
 import httpx
 import pytest
@@ -110,18 +111,28 @@ def test_system_prompt_and_greeting_use_speaker_tags():
     agent = _fresh_agent_module()
     prompt = agent.build_system_prompt("Ivy", "Max")
     for expected in (
+        "You are Ivy and Max,",
+        "plan and brainstorm a voice AI agent",
+        "Either of you can speak first",
         "{Ivy} Hi! {Max} Hello.",
-        "Every reply starts with {Ivy}",
-        "Never use braces for anything else",
-        "keep replies short",
-        "no markdown",
+        "Start every reply with a speaker tag",
+        "Only use the names Ivy and Max in braces.",
+        "Write numbers, percentages and units as words.",
     ):
         assert expected in prompt
     assert "Sydney" not in prompt and "John" not in prompt
     assert (
         agent.build_greeting("Sydney", "John")
-        == "{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?"
+        == "{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?"
     )
+
+
+def test_system_prompt_matches_golden():
+    """Pins the exact default prompt. The Go and Next.js recipes keep a
+    byte-identical copy of tests/fixtures/system-prompt.txt."""
+    agent = _fresh_agent_module()
+    golden = (Path(__file__).parent / "fixtures" / "system-prompt.txt").read_text(encoding="utf-8")
+    assert agent.build_system_prompt("Sydney", "John") == golden
 
 
 def _start_and_capture(agent_module):
@@ -155,7 +166,6 @@ def test_start_sends_two_voice_gradium_pipeline_to_preview_endpoint(fake_env):
         "agent_id": "agent-xyz",
         "channel_name": "room-1",
         "status": "started",
-        "speakers": ["Sydney", "John"],
     }
 
     # Preview route: preview base URL and the Gradium speakers gate.

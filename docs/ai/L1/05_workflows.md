@@ -19,7 +19,7 @@
 
 Edit `server/src/agent.py`:
 
-- **Prompt:** edit `build_system_prompt(first, second)`. Keep the `{Name}` tag rules (first speaker opens every reply, no other braces or markdown); Gradium switches voice on those tags and the web client labels transcript bubbles from them.
+- **Prompt:** edit `build_system_prompt(first, second)` and update `server/tests/fixtures/system-prompt.txt` to match. Keep the `{Name}` tag rules (start every reply with a tag, tag every turn, no other braces or markdown); Gradium switches voice on those tags. Follow Gradium's full-duplex TTS guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words.
 - **Greeting:** edit `build_greeting(first, second)`. The cascaded pipeline speaks it through Gradium, so keep it tagged.
 - **Speakers / voices:** defaults are Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Override with `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` in `server/.env`, or change `gradium_config_from_env` in `server/src/agent.py` to pick voices another way (per-user choice, database, UI picker).
 - **ASR language:** change `ASR_LANGUAGE` (sent as `asr.language` through the turn detection language).

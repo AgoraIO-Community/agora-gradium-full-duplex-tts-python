@@ -1,6 +1,8 @@
 # agora-gradium-two-voice-python
 
-A voice agent with two assistants, each with its own Gradium voice, built with the Agora Python Agent SDK. A Next.js voice client talks to a FastAPI backend that starts a cascaded agent: Agora's built-in ASR hears you, an Agora-managed OpenAI model writes a reply for both hosts, and Gradium speaks each host's lines in that host's voice. The UI shows live transcripts labelled by speaker, agent state and latency metrics. the first host is the planner (organised and warm, opens every reply, reflects back the goal, constraints and next step) and the second host is the ideas person (inventive and a little playful, builds on the first host with concrete ideas or a friendly counterpoint); they also talk to each other, then hand the choice back to you. They have no tools or live data, so they plan around that and never invent prices or bookings.
+A voice agent with two assistants, Sydney and John, who help you plan and brainstorm a voice AI agent of your own, each in its own Gradium voice. It is built with the Agora Python Agent SDK. A Next.js voice client talks to a FastAPI backend that starts a cascaded agent: Agora's built-in ASR hears you, an Agora-managed OpenAI model writes a reply for both hosts, and Gradium speaks each host's lines in that host's voice. The UI shows live transcripts, agent state and latency metrics.
+
+The hosts help you plan a voice AI agent: what it is for, its persona and prompt, a cascading pipeline or a speech-to-speech model, vendors and voices, latency and turn-taking, tools, and testing. The first host is the planner (organised and warm, turns what you want into a goal, constraints and a next step) and the second is the ideas person (inventive and a little playful, suggests concrete options or a friendly counterpoint). Either can speak first. They talk to each other in short turns, then hand the choice back to you. They have no tools or live data, so they never invent prices or limits and point you to the Agora documentation instead.
 
 Two-voice Gradium is a preview feature. The SDK routes these sessions to the preview endpoint automatically, so there is nothing extra to configure. It needs `agora-agents` 2.21.0 or later.
 
@@ -50,7 +52,7 @@ bun run setup
 bun run dev            # FastAPI on :8000, Next.js on :3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and click **Start conversation**. Sydney and John greet you, and each reply shows one labelled bubble per host.
+Open [http://localhost:3000](http://localhost:3000) and click **Start conversation**. Sydney and John greet you, and their replies appear in the transcript labelled Agents.
 
 ### Manual setup
 
@@ -74,7 +76,7 @@ The backend reads `server/.env` (loaded in `server/src/server.py`).
 | `GRADIUM_API_KEY` | yes | | Gradium API key. Server only. |
 | `GRADIUM_VOICE_ID_1` | no | `jtEKaLYNn6iif5PR` | Gradium voice for the first host (flagship, feminine, en-US, joyful and airy). |
 | `GRADIUM_VOICE_ID_2` | no | `KWJiFWu2O9nMPYcR` | Gradium voice for the second host (flagship, masculine, en-US, warm low radio-broadcaster). |
-| `GRADIUM_SPEAKER_1_NAME` | no | `Sydney` | Name of the first host. It opens every reply. |
+| `GRADIUM_SPEAKER_1_NAME` | no | `Sydney` | Name of the first host. |
 | `GRADIUM_SPEAKER_2_NAME` | no | `John` | Name of the second host. |
 | `PORT` | no | `8000` | FastAPI port. |
 | `AGENT_BACKEND_URL` | deploy only | | URL the Next.js app rewrites `/api/*` to. The dev scripts set it for you. |
@@ -93,9 +95,19 @@ The LLM writes each host's name in braces before that host's words:
 {Sydney} Good question! {John} Short answer: yes.
 ```
 
-The backend passes both hosts to `GradiumTTS(speakers=[...])` in order. Gradium starts every reply in the first speaker's voice and switches voice at each `{Name}` tag. The system prompt, built from the configured names in `build_system_prompt`, tells the LLM to start every reply with the first host, to tag each turn, to keep replies short and spoken, and to use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`
+The backend passes both hosts to `GradiumTTS(speakers=[...])` in order. Gradium switches voice at each `{Name}` tag and does not speak the tags. Untagged text is spoken in the first speaker's voice, so the prompt asks for a tag at the start of every reply. Either host can open, whoever has the most useful thing to say, which keeps the hand-offs natural. The system prompt, built from the configured names in `build_system_prompt`, keeps the hosts on planning your voice agent, tells the LLM to tag every turn, and asks for short spoken turns with plain punctuation and no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?`
 
-The agent transcript reaches the browser with the tags still in it. `parseSpeakerSegments` in [`web/src/lib/speaker-tags.ts`](./web/src/lib/speaker-tags.ts) splits it into one segment per host, strips the braces and labels each bubble with the host's name. Untagged text belongs to the first host. `/api/startAgent` returns the names as `speakers`, so the labels follow your `GRADIUM_SPEAKER_*_NAME` settings.
+The transcript text the browser receives does not say which voice spoke, so the client labels every agent line **Agents**. `stripSpeakerTags` in [`web/src/lib/speaker-tags.ts`](./web/src/lib/speaker-tags.ts) removes any `{Name}` tags that do reach the browser, so braces never show.
+
+### Prompting two voices
+
+The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/guides/full-duplex-tts). Keep these in mind if you edit it:
+
+- Keep turns short and switch speakers often: one to three sentences, no more than about thirty-five words a turn.
+- Make every line add something. A reply that only agrees sounds empty when spoken.
+- Use plain punctuation (full stops, commas, question marks and exclamation marks), contractions, and a plain ending.
+- Write numbers, percentages and units as words.
+- Avoid quoted example phrases in the prompt, because the model tends to repeat them word for word.
 
 ## How it works
 
@@ -126,7 +138,7 @@ These run without cloud credentials. To print the exact start request the SDK wo
 cd server && venv/bin/python -m pytest -q -k dry_run -s
 ```
 
-For a real session, start the app with valid credentials and confirm both hosts greet you and the transcript shows their names. If the agent does not join, run `agora project doctor --deep`.
+For a real session, start the app with valid credentials and confirm both hosts greet you in their own voices and the transcript shows their replies labelled Agents. If the agent does not join, run `agora project doctor --deep`.
 
 ## SDK version
 

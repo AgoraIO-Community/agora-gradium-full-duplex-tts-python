@@ -44,7 +44,7 @@ Implement these pieces in order:
 - Browser code calls `/api/*`; FastAPI owns the real `/get_config`, `/startAgent`, and `/stopAgent` routes.
 - Do not add Next Route Handlers or `web/proxy.ts` for agent/token logic.
 - `AGORA_APP_CERTIFICATE` and `GRADIUM_API_KEY` never enter `web/`.
-- Agent transcript text keeps the `{Name}` tags; `web/src/lib/speaker-tags.ts` turns them into speaker labels.
+- The transcript does not say which voice spoke, so every agent line is labelled `Agents`; `web/src/lib/speaker-tags.ts` strips any `{Name}` tags.
 - `AGENT_BACKEND_URL` is a Next server-time env var, not a `NEXT_PUBLIC_*` value.
 - Token generation produces a token usable for both RTC and RTM.
 - RTM login identity must match the token subject; renewal uses separate RTC and RTM `getConfig` calls when UIDs differ.

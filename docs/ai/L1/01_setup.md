@@ -61,7 +61,7 @@ PORT=8000
 | `GRADIUM_API_KEY`        | Python (server)      | Yes      | Gradium API key. Server-only.                                         |
 | `GRADIUM_VOICE_ID_1`     | Python (server)      | No       | Default `jtEKaLYNn6iif5PR`. Gradium voice for the first speaker.      |
 | `GRADIUM_VOICE_ID_2`     | Python (server)      | No       | Default `KWJiFWu2O9nMPYcR`. Gradium voice for the second speaker.     |
-| `GRADIUM_SPEAKER_1_NAME` | Python (server)      | No       | Default `Sydney`. Opens every reply. No braces; must differ from 2.   |
+| `GRADIUM_SPEAKER_1_NAME` | Python (server)      | No       | Default `Sydney`. No braces; must differ from 2.                      |
 | `GRADIUM_SPEAKER_2_NAME` | Python (server)      | No       | Default `John`.                                                      |
 | `PORT`                   | Python (server)      | No       | Default `8000` (`server.py`).                                          |
 | `AGENT_BACKEND_URL`      | Next build (web)     | Yes for rewrites | Empty/missing → no `/api/*` rewrites registered. Required by `web/scripts/doctor.ts`. |

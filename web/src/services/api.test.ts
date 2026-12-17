@@ -32,10 +32,10 @@ test('getConfig hits /api/get_config with query and returns data', async () => {
   expect(lastCall.url).toContain('uid=5')
 })
 
-test('startAgent posts the payload and returns agent_id and speakers', async () => {
-  mockFetch(200, { code: 0, msg: 'success', data: { agent_id: 'agent-1', speakers: ['Sydney', 'John'] } })
+test('startAgent posts the payload and returns agent_id', async () => {
+  mockFetch(200, { code: 0, msg: 'success', data: { agent_id: 'agent-1' } })
   const result = await startAgent('ch', 111, 222)
-  expect(result).toEqual({ agentId: 'agent-1', speakers: ['Sydney', 'John'] })
+  expect(result).toEqual({ agentId: 'agent-1' })
   expect(lastCall.url).toContain('/api/startAgent')
   expect(lastCall.init?.method).toBe('POST')
   expect(JSON.parse(String(lastCall.init?.body))).toEqual({
@@ -43,11 +43,6 @@ test('startAgent posts the payload and returns agent_id and speakers', async () 
     rtcUid: 111,
     userUid: 222,
   })
-})
-
-test('startAgent tolerates a response without speakers', async () => {
-  mockFetch(200, { code: 0, msg: 'success', data: { agent_id: 'agent-2' } })
-  expect(await startAgent('ch', 111, 222)).toEqual({ agentId: 'agent-2', speakers: [] })
 })
 
 test('stopAgent posts the agentId', async () => {

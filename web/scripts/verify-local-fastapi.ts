@@ -185,11 +185,6 @@ async function main() {
       (startBody.data as Record<string, unknown> | undefined)?.agent_id === 'fake-agent-9999',
       'POST /api/startAgent should return the agent id from FastAPI',
     )
-    assert(
-      JSON.stringify((startBody.data as Record<string, unknown> | undefined)?.speakers) ===
-        JSON.stringify(['Sydney', 'John']),
-      'POST /api/startAgent should return the speaker names from FastAPI',
-    )
 
     const stopResponse = await requestViaRewrite('/api/stopAgent', {
       method: 'POST',

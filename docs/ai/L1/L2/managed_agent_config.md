@@ -46,7 +46,7 @@ session = agora_agent.create_async_session(
     expires_in=3600,
 )
 agent_id = await session.start()
-return {"agent_id": agent_id, "channel_name": channel_name, "status": "started", "speakers": self.speaker_names}
+return {"agent_id": agent_id, "channel_name": channel_name, "status": "started"}
 ```
 
 The resolved request has `asr: {vendor: "ares", language: "en-US"}`, a top-level `preset: "openai_gpt_4o_mini"` with an `llm` block that carries only `system_messages`, `greeting_message`, `style` and `input_modalities`, and `tts: {vendor: "gradium", params: {api_key, speakers: [{name, voice_id}, {name, voice_id}]}}`. Print it with `venv/bin/python -m pytest -q -k dry_run -s` from `server/`.
@@ -55,7 +55,7 @@ The resolved request has `asr: {vendor: "ares", language: "en-US"}`, a top-level
 
 ### Change the prompt
 
-Edit `build_system_prompt(first, second)`. It must keep the tag rules: each speaker's name in braces before their words, every reply starts with the first speaker, no other braces or markdown, short spoken replies. Gradium switches voice on the tags, and the web client labels transcript bubbles from them.
+Edit `build_system_prompt(first, second)`. The prompt keeps the hosts on planning a voice AI agent. It must keep the tag rules: a `{Name}` tag at the start of every reply and before each speaker's words, plain punctuation, and no other braces or markdown. Gradium switches voice on the tags. Follow Gradium's full-duplex guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, numbers as words, and no quoted example phrases. Update `server/tests/fixtures/system-prompt.txt` with the new default; `test_system_prompt_matches_golden` checks it.
 
 ### Change the greeting
 
@@ -95,13 +95,12 @@ Do not hold per-request state on `Agent`. If you need correlation, use the retur
   "data": {
     "agent_id": "string",
     "channel_name": "string",
-    "status": "started",
-    "speakers": ["Sydney", "John"]
+    "status": "started"
   }
 }
 ```
 
-The client stores `agent_id` and `speakers` in `agoraData` and later passes it to `/api/stopAgent`.
+The client stores `agent_id` in `agoraData` and later passes it to `/api/stopAgent`. The response carries no speaker names: the transcript does not say which voice spoke, so the client labels every agent line `Agents`.
 
 Stop is idempotent: `Agent.stop` tries `session.stop()` on the in-memory session first, and falls back to stop-by-ID through `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])` with a ConvoAI token header if the session is stale or unknown (`client.stop_agent` only reaches production and cannot stop preview agents). Both paths succeed without error.
 

@@ -9,12 +9,10 @@
 | Path           | Method | Request                                                                              | Success (200)                                                                                | Errors                                                          |
 | -------------- | ------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `/get_config`  | GET    | Query: optional `channel`, optional `uid`                                            | `{ "code": 0, "msg": "success", "data": { app_id, token, uid, channel_name, agent_uid } }`   | `500` if `agent is None`; exceptions via `_to_http_error`        |
-| `/startAgent`  | POST   | JSON `StartAgentRequest`: `channelName`, `rtcUid`, `userUid`, optional `parameters`  | `{ "code": 0, "msg": "success", "data": { agent_id, channel_name, status, speakers } }` | `400` validation (`ValueError`); `500` runtime / generic        |
+| `/startAgent`  | POST   | JSON `StartAgentRequest`: `channelName`, `rtcUid`, `userUid`, optional `parameters`  | `{ "code": 0, "msg": "success", "data": { agent_id, channel_name, status } }`           | `400` validation (`ValueError`); `500` runtime / generic        |
 | `/stopAgent`   | POST   | JSON `StopAgentRequest`: `agentId`                                                   | `{ "code": 0, "msg": "success" }`                                                            | Same shape                                                       |
 
 CORS middleware: `allow_origins=["*"]`, `allow_credentials=True`.
-
-`speakers` is the list of speaker names in order (first speaker first). The web client passes it to `parseSpeakerSegments` to label agent transcript segments.
 
 When a Gradium setting is missing, the server still starts; every route returns `500` with `detail: "Service not configured: missing required Gradium settings: ... (set them in server/.env)"`.
 
@@ -107,7 +105,7 @@ agent_id = await session.start()
 - `MESSAGE_SAL_STATUS` — `{ status, timestamp }`
 - `AGENT_ERROR` — SDK error info
 
-Agent `TRANSCRIPT_UPDATED` text contains the `{Name}` tags the LLM wrote, for example `{Sydney} Hi! {John} Hello.` `QuickstartTranscriptPanel` runs it through `parseSpeakerSegments(text, speakers)` (`web/src/lib/speaker-tags.ts`), which returns `{ speaker, text }[]`: untagged text goes to the first speaker, braces are stripped, and an unfinished trailing tag is hidden while text streams.
+Agent `TRANSCRIPT_UPDATED` text does not say which voice spoke, so `QuickstartTranscriptPanel` labels every agent line `AGENT_LABEL` (`Agents`). It runs the text through `stripSpeakerTags(text)` (`web/src/lib/speaker-tags.ts`), which removes any `{Name}` tags, stray braces and an unfinished trailing tag while text streams.
 
 `ConversationComponent.tsx` also attaches a raw RTM `message` listener as a fallback for the same `message.error` / `message.sal_status` payloads.
 

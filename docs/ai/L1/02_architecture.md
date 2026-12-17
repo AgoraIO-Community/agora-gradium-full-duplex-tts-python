@@ -81,7 +81,7 @@ Cascaded pipeline:
 | TTS | `GradiumTTS(api_key=GRADIUM_API_KEY, speakers=[GradiumSpeaker(...), GradiumSpeaker(...)])` from `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` (default Sydney `jtEKaLYNn6iif5PR`, John `KWJiFWu2O9nMPYcR`) |
 | Prompt / greeting | `build_system_prompt(first, second)` and `build_greeting(first, second)`, both using `{Name}` tags |
 
-The SDK (`agora-agents` 2.21.0+) routes sessions whose `tts` is Gradium with a non-empty `speakers` list to the preview endpoint (`agora-feature` = `PreviewFeatures.GRADIUM_SPEAKERS`). `Agent.stop` falls back to `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])` for unknown agent IDs. `/startAgent` returns `speakers` (names, in order) so the web client can label transcript segments.
+The SDK (`agora-agents` 2.21.0+) routes sessions whose `tts` is Gradium with a non-empty `speakers` list to the preview endpoint (`agora-feature` = `PreviewFeatures.GRADIUM_SPEAKERS`). `Agent.stop` falls back to `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])` for unknown agent IDs.
 
 Agent parameters: `data_channel="rtm"`, `enable_error_message=True`, `enable_metrics=True`. Advanced features: `{"enable_rtm": True}`. Session options: `enable_string_uid=False`, `idle_timeout=30`, `expires_in=3600`.
 

@@ -37,7 +37,7 @@ Frontend: POST /api/startAgent { channelName, rtcUid, userUid }
   → Build agent session: AresSTT (en-US) + managed OpenAI gpt-4o-mini + GradiumTTS(speakers)
   → Scope remote_uids to the requesting user
   → SDK sees Gradium speakers and routes the session to the preview endpoint
-  → Start session and return agent_id and speaker names
+  → Start session and return agent_id
 ```
 
 ### 3. Conversation
@@ -46,8 +46,8 @@ Frontend: POST /api/startAgent { channelName, rtcUid, userUid }
 User audio → RTC
   → Agora ASR (Ares) → managed OpenAI LLM writes "{Sydney} ... {John} ..."
   → Gradium TTS speaks each tagged part in that speaker's voice (preview endpoint)
-  → Agent audio + RTM transcript events (tags included)
-  → Web app splits agent text by {Name} tag and labels each bubble
+  → Agent audio + RTM transcript events
+  → Transcript text does not say which voice spoke, so the web app labels every agent line Agents and strips any {Name} tags
 ```
 
 ### 4. Agent Stop
