@@ -145,7 +145,7 @@ For a real session, start the app with valid credentials and confirm both hosts 
 
 ## SDK version
 
-The recipe needs `agora-agents` 2.21.0 or later, the first release with `GradiumTTS(speakers=...)` and the `PreviewFeatures.GRADIUM_SPEAKERS` route. `server/requirements.txt` notes how the dependency is pinned.
+The recipe needs `agora-agents` 2.21.0 or later, the first release with `GradiumTTS(speakers=...)` and the `PreviewFeatures.GRADIUM_SPEAKERS` route. `server/requirements.txt` and `pyproject.toml` (for uv) both depend on `agora-agents>=2.21.0,<3.0.0` from PyPI, so `bun run setup` (or `pip install -r server/requirements.txt`) installs it.
 
 ## Deploy
 

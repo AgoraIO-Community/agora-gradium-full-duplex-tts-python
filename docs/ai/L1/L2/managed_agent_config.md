@@ -127,7 +127,7 @@ bun run verify:web:api
 | Only one voice speaks, or braces are read aloud        | The LLM did not follow the tag format; check `build_system_prompt`.      |
 | Agent state stuck in `IDLE`                            | `enable_rtm` missing from `advanced_features` or RTM not subscribed yet. |
 | Transcript fragments arrive but no metrics             | `parameters.enable_metrics` not set.                                     |
-| Import error on `from agora_agent.agentkit import ...` | SDK install mismatch; re-run `pip install -r server/requirements.txt` (installs the SDK; see the comments there for the local checkout vs the 2.21.0 pin).          |
+| Import error on `from agora_agent.agentkit import ...` | SDK install mismatch; re-run `pip install -r server/requirements.txt` (installs `agora-agents>=2.21.0,<3.0.0`).                                                     |
 
 ## See Also
 

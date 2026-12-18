@@ -76,11 +76,10 @@ fastapi>=0.100.0
 uvicorn>=0.20.0
 requests>=2.31.0
 python-dotenv>=1.0.0
--e ../../../../SDK_workspace/previews/gradium/agora-agents-python
-# agora-agents>=2.21.0,<3.0.0
+agora-agents>=2.21.0,<3.0.0
 ```
 
-The SDK requires version 2.21.0 or later (two-voice Gradium and its preview routing). Until 2.21.0 is published, `requirements.txt` installs a local SDK checkout in editable mode; after the release, delete the `-e` line and uncomment the pinned line. `pyproject.toml` has a matching `[tool.uv.sources]` table to delete.
+The SDK requires version 2.21.0 or later (two-voice Gradium and its preview routing). `requirements.txt` and `pyproject.toml` (for uv) both install it from PyPI as `agora-agents>=2.21.0,<3.0.0`.
 
 ## Quick Commands
 
