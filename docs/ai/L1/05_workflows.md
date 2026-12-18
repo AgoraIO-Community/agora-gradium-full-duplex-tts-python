@@ -76,7 +76,7 @@ If you change runtime behavior, also update:
 
 ## Implement a Baseline Recipe Repo
 
-1. Treat this repo as the Python-backed Gradium two-voice recipe baseline.
+1. Treat this repo as the Python-backed Gradium Full-Duplex TTS recipe baseline.
 2. Do not recreate Agora ConvoAI integration from memory.
 3. Follow [from_scratch_bootstrap.md](L2/from_scratch_bootstrap.md) for the implementation map and checklist.
 4. Preserve the recipe invariants in `docs/ai/RECIPE.md`.

@@ -32,7 +32,7 @@ bun run setup
 
 ### Manual setup (without `agora init`)
 
-1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-python` and `cd agora-gradium-two-voice-python`
+1. `git clone https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-python` and `cd agora-gradium-full-duplex-tts-python`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
 4. Fill in `GRADIUM_API_KEY` in `server/.env`.
@@ -79,7 +79,7 @@ python-dotenv>=1.0.0
 agora-agents>=2.21.0,<3.0.0
 ```
 
-The SDK requires version 2.21.0 or later (two-voice Gradium and its preview routing). `requirements.txt` and `pyproject.toml` (for uv) both install it from PyPI as `agora-agents>=2.21.0,<3.0.0`.
+The SDK requires version 2.21.0 or later (Gradium Full-Duplex TTS and its preview routing). `requirements.txt` and `pyproject.toml` (for uv) both install it from PyPI as `agora-agents>=2.21.0,<3.0.0`.
 
 ## Quick Commands
 

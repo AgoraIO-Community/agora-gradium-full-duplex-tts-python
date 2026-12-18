@@ -1,7 +1,7 @@
 ---
 recipe_version: 0.1.0
-recipe_slug: agora-gradium-two-voice-python
-recipe_name: Gradium Two-Voice Agent for Python
+recipe_slug: agora-gradium-full-duplex-tts-python
+recipe_name: Gradium Full-Duplex TTS Agent for Python
 recipe_status: experimental
 extension_points:
   - id: api.routes
@@ -22,7 +22,7 @@ invariants:
   - id: token.uid-concrete
     summary: Backend resolves missing, zero, or negative UIDs before issuing RTC+RTM tokens.
   - id: gradium.speakers-preview-route
-    summary: Keep GradiumTTS speakers set; the SDK routes sessions with Gradium speakers to the preview endpoint, and the production endpoint has no two-voice support.
+    summary: Keep GradiumTTS speakers set; the SDK routes sessions with Gradium speakers to the preview endpoint, and the production endpoint has no Gradium Full-Duplex TTS support.
   - id: speakers.tag-contract
     summary: The system prompt and greeting share the {Name} tag format; every reply starts with a tag and either speaker may open; speaker names never contain braces. The web client labels every agent line Agents and strips any tags.
   - id: audio.mute-sends-silence
@@ -36,11 +36,11 @@ stable_contracts:
     summary: Successful backend responses use { code, msg, data }.
 ---
 
-# Gradium Two-Voice Agent (Python)
+# Gradium Full-Duplex TTS Agent (Python)
 
 ## Goal
 
-Add a voice agent with two assistants to a Python application. In this repo they help the caller plan and brainstorm a voice AI agent. Each host has its own Gradium voice and both answer in the same reply. The pipeline is cascaded: Agora's built-in ASR transcribes the user, an Agora-managed OpenAI model writes a reply with each host's lines tagged `{Name}`, and Gradium TTS speaks each tagged part in that host's voice. The browser shows live transcripts, agent state and latency metrics; the transcript does not say which voice spoke, so agent lines are labelled Agents. A FastAPI backend issues Agora tokens and starts and stops the agent with the Agora Python Agent SDK. A Next.js client handles audio and the UI. Two-voice Gradium is a preview feature; the SDK routes it automatically.
+Add a voice agent with two assistants to a Python application. In this repo they help the caller plan and brainstorm a voice AI agent. Each host has its own Gradium voice and both answer in the same reply. The pipeline is cascaded: Agora's built-in ASR transcribes the user, an Agora-managed OpenAI model writes a reply with each host's lines tagged `{Name}`, and Gradium TTS speaks each tagged part in that host's voice. The browser shows live transcripts, agent state and latency metrics; the transcript does not say which voice spoke, so agent lines are labelled Agents. A FastAPI backend issues Agora tokens and starts and stops the agent with the Agora Python Agent SDK. A Next.js client handles audio and the UI. Gradium Full-Duplex TTS is a preview feature; the SDK routes it automatically.
 
 If you are adding this to an existing Python app, you need the backend half (token generation, the agent, start and stop) and, if your transcript UI shows agent text, the `stripSpeakerTags` helper. The web client in `web/` is the reference for the browser half.
 
@@ -59,15 +59,15 @@ No OpenAI key and no ASR key: both run in Agora-managed mode.
 With the Agora CLI (clones the repo and writes `server/.env` with the Agora values):
 
 ```bash
-agora init my-two-voice-agent --recipe agora-gradium-two-voice-python
-cd my-two-voice-agent
+agora init my-full-duplex-tts-agent --recipe agora-gradium-full-duplex-tts-python
+cd my-full-duplex-tts-agent
 ```
 
 Without it:
 
 ```bash
-git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-python
-cd agora-gradium-two-voice-python
+git clone https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-python
+cd agora-gradium-full-duplex-tts-python
 cp server/.env.example server/.env
 agora project use <your-project>        # or pass --project <name-or-id> below
 agora project env write server/.env     # or: agora quickstart env write .
@@ -275,7 +275,7 @@ These need no cloud credentials. Check the installed SDK: `server/venv/bin/pytho
 
 ## Gotchas
 
-- Do not drop `speakers` or also set `voice_id`. Without speakers the session goes to the production endpoint, which has no two-voice support; with both, the SDK raises.
+- Do not drop `speakers` or also set `voice_id`. Without speakers the session goes to the production endpoint, which has no Gradium Full-Duplex TTS support; with both, the SDK raises.
 - Speaker names must be unique and must not contain `{` or `}`. The prompt and greeting depend on the `{Name}` format.
 - If the LLM omits a tag, Gradium speaks in the first speaker's voice.
 - The transcript text does not say which voice spoke, so do not try to label agent lines by speaker; the client labels them all Agents.

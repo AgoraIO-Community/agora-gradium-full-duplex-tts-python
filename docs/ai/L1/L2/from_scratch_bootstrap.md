@@ -4,7 +4,7 @@
 
 ## Baseline Rule
 
-This repo is the Python-backed Gradium two-voice recipe baseline. Do not implement an Agora ConvoAI integration from memory. Start from this repo's source and docs, then adapt only after the token, FastAPI start/stop, RTC, RTM, and transcript flow is understood.
+This repo is the Python-backed Gradium Full-Duplex TTS recipe baseline. Do not implement an Agora ConvoAI integration from memory. Start from this repo's source and docs, then adapt only after the token, FastAPI start/stop, RTC, RTM, and transcript flow is understood.
 
 Why: provider schemas, SDK builder fields, token behavior, and RTM event details can drift. The source files in this repo are the implementation reference for this recipe version.
 
@@ -57,7 +57,7 @@ Implement these pieces in order:
 
 Use local source first for this recipe version. For current Agora details that can change, use these official references:
 
-- This recipe: `https://github.com/AgoraIO-Community/agora-gradium-two-voice-python`
+- This recipe: `https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-python`
 - ConvoAI OpenAPI spec: `https://docs-md.agora.io/api/conversational-ai-api-v2.x.yaml`
 - Current docs index: `https://docs.agora.io/en/llms.txt`
 

@@ -1,4 +1,4 @@
-# Gradium Two-Voice Python Recipe — Architecture
+# Gradium Full-Duplex TTS Python Recipe — Architecture
 
 This recipe keeps the web UI and backend responsibilities separate. The Next.js app owns the browser-facing `/api/*` URLs, and `next.config.ts` rewrites them to the Python FastAPI service that owns token generation and agent lifecycle.
 
@@ -71,7 +71,7 @@ Frontend calls these as `/api/*`. Next rewrites those calls to `AGENT_BACKEND_UR
 
 ## Authentication
 
-Token007 (AccessToken2) — generated from `AGORA_APP_ID` + `AGORA_APP_CERTIFICATE` only. No API_KEY/API_SECRET needed. The SDK handles token generation and API auth internally. ASR and LLM are Agora-managed, so the only third-party credential is `GRADIUM_API_KEY`, read by FastAPI and sent in the `tts` block. The SDK (`agora-agents` 2.21.0+) routes two-voice Gradium sessions to the preview endpoint automatically.
+Token007 (AccessToken2) — generated from `AGORA_APP_ID` + `AGORA_APP_CERTIFICATE` only. No API_KEY/API_SECRET needed. The SDK handles token generation and API auth internally. ASR and LLM are Agora-managed, so the only third-party credential is `GRADIUM_API_KEY`, read by FastAPI and sent in the `tts` block. The SDK (`agora-agents` 2.21.0+) routes Gradium Full-Duplex TTS sessions to the preview endpoint automatically.
 
 ## Detailed Documentation
 

@@ -1,6 +1,6 @@
 # Managed Agent Config
 
-> **When to Read This:** Load this document when you are changing the agent's prompt, voice, model selection, session options, or changing the ASR / managed LLM / Gradium two-voice wiring on the Python side.
+> **When to Read This:** Load this document when you are changing the agent's prompt, voice, model selection, session options, or changing the ASR / managed LLM / Gradium Full-Duplex TTS wiring on the Python side.
 
 ## Where It Lives
 

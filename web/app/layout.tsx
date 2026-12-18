@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Talk to a voice agent now | Agora',
   description:
-    "Python + FastAPI recipe: two-voice agent with Gradium TTS, live transcript, streaming audio, and low latency from Agora's Conversational AI Engine—FastAPI service you can fork, extend, and ship.",
+    "Python + FastAPI recipe: voice agent with two hosts on Gradium Full-Duplex TTS, live transcript, streaming audio, and low latency from Agora's Conversational AI Engine—FastAPI service you can fork, extend, and ship.",
   icons: {
     icon: [
       { url: '/favicon.ico' },

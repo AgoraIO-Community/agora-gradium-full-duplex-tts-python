@@ -1,12 +1,12 @@
-# agora-gradium-two-voice-python — Repo Card
+# agora-gradium-full-duplex-tts-python — Repo Card
 
-> Two-voice Gradium TTS agent (preview): Agora ASR + Agora-managed OpenAI LLM + Gradium TTS with two speakers. Next.js client + FastAPI backend using the `agora-agents` SDK (2.21.0+).
+> Gradium Full-Duplex TTS agent (preview): Agora ASR + Agora-managed OpenAI LLM + Gradium TTS with two speakers. Next.js client + FastAPI backend using the `agora-agents` SDK (2.21.0+).
 
 ## Identity
 
 | Field         | Value                                                                |
 | ------------- | -------------------------------------------------------------------- |
-| Demo | `agora-gradium-two-voice-python` (AgoraIO-Community) |
+| Demo | `agora-gradium-full-duplex-tts-python` (AgoraIO-Community) |
 | Type          | `distributed-system` (single repo, two co-located processes)         |
 | Language      | Python 3.10+ (FastAPI + uvicorn) backend + Next.js 16 / React 19 web  |
 | Deploy Target | `web/` as Next.js app, `server/` as a reachable FastAPI service      |

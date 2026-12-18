@@ -16,7 +16,7 @@
          │      │ RTM data                                                   │ HTTPS
          │ RTC  │                                                            ▼
          ▼      ▼                                                Agora Conversational AI
-   Agora media + RTM cloud                     (Ares ASR → managed OpenAI → Gradium two-voice TTS, preview)
+   Agora media + RTM cloud                     (Ares ASR → managed OpenAI → Gradium Full-Duplex TTS, preview)
 ```
 
 ## Voice Session Lifecycle

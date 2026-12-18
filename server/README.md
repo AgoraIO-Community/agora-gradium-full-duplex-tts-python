@@ -153,5 +153,5 @@ This project uses `agora-agents` (import `agora_agent`):
 - Package: `agora_agent`
 - Agent builder: `agora_agent.agentkit.Agent` with fluent `.with_stt()`, `.with_llm()`, `.with_tts()`
 - Vendors: `AresSTT`, `OpenAI`, `GradiumTTS` and `GradiumSpeaker` from `agora_agent.agentkit.vendors`
-- Version: `agora-agents` 2.21.0 or later (two-voice Gradium); `requirements.txt` pins `agora-agents>=2.21.0,<3.0.0`
+- Version: `agora-agents` 2.21.0 or later (Gradium Full-Duplex TTS); `requirements.txt` pins `agora-agents>=2.21.0,<3.0.0`
 - Token: `agora_agent.agentkit.token.generate_convo_ai_token`

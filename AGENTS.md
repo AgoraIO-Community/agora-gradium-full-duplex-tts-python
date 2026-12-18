@@ -1,6 +1,6 @@
 # Agent Development Guide
 
-This guide is for coding agents making changes in `agora-gradium-two-voice-python`, a two-voice agent recipe on Gradium TTS.
+This guide is for coding agents making changes in `agora-gradium-full-duplex-tts-python`, a voice agent recipe with two hosts on Gradium Full-Duplex TTS.
 
 ## How to Load
 
@@ -77,7 +77,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Keep the `{Name}` tag contract aligned in the system prompt and the greeting. Speaker names must not contain braces.
 - Do not label agent transcript lines by speaker: the transcript does not say which voice spoke.
 - Keep `speaker-tags.ts`, its test, and the rendered prompt (`server/tests/fixtures/system-prompt.txt`) identical across the Go, Python and Next.js versions of this recipe.
-- Keep Gradium `speakers` set; dropping them moves the session back to the production endpoint, which has no two-voice support.
+- Keep Gradium `speakers` set; dropping them moves the session back to the production endpoint, which has no Gradium Full-Duplex TTS support.
 
 ## Working Rules
 

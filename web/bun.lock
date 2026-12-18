@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "agora-gradium-two-voice-python-web",
+      "name": "agora-gradium-full-duplex-tts-python-web",
       "dependencies": {
         "agora-agent-client-toolkit": "^0.1.1",
         "agora-agent-client-toolkit-react": "^0.1.1",

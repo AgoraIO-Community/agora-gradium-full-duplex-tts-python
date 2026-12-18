@@ -1,5 +1,5 @@
 {
-  "name": "agora-gradium-two-voice-python-web",
+  "name": "agora-gradium-full-duplex-tts-python-web",
   "version": "0.1.0",
   "scripts": {
     "doctor": "bun run scripts/doctor.ts",

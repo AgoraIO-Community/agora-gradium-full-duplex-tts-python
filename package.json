@@ -1,5 +1,5 @@
 {
-  "name": "agora-gradium-two-voice-python",
+  "name": "agora-gradium-full-duplex-tts-python",
   "version": "0.1.0",
   "private": true,
   "workspaces": [

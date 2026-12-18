@@ -81,4 +81,4 @@ If you need real auth, add a FastAPI dependency that validates a header on each 
 
 ## Related Deep Dives
 
-- [Managed Agent Config](L2/managed_agent_config.md) — ASR, managed LLM and Gradium two-voice wiring, env vars.
+- [Managed Agent Config](L2/managed_agent_config.md) — ASR, managed LLM and Gradium Full-Duplex TTS wiring, env vars.

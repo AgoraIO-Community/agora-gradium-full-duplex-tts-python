@@ -1,4 +1,4 @@
-"""Agent env validation and the resolved two-voice Gradium start request.
+"""Agent env validation and the resolved Gradium Full-Duplex TTS start request.
 
 The start-body tests drive the real SDK session with an httpx MockTransport, so
 they show the exact JSON the SDK would send, and where it would send it,
@@ -157,7 +157,7 @@ def _start_and_capture(agent_module):
     return result, requests[0]
 
 
-def test_start_sends_two_voice_gradium_pipeline_to_preview_endpoint(fake_env):
+def test_start_sends_gradium_full_duplex_tts_pipeline_to_preview_endpoint(fake_env):
     agent = _fresh_agent_module()
     from agora_agent.agentkit.preview import PREVIEW_API_BASE_URL, PreviewFeatures
 

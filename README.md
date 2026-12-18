@@ -1,10 +1,10 @@
-# agora-gradium-two-voice-python
+# agora-gradium-full-duplex-tts-python
 
 A voice agent with two assistants, Sydney and John, who help you plan and brainstorm a voice AI agent of your own, each in its own Gradium voice. It is built with the Agora Python Agent SDK. A Next.js voice client talks to a FastAPI backend that starts a cascaded agent: Agora's built-in ASR hears you, an Agora-managed OpenAI model writes a reply for both hosts, and Gradium speaks each host's lines in that host's voice. The UI shows live transcripts, agent state and latency metrics.
 
 The hosts help you plan a voice AI agent: what it is for, its persona and prompt, a cascading pipeline or a speech-to-speech model, vendors and voices, latency and turn-taking, tools, and testing. The first host is the planner (organised and warm, turns what you want into a goal, constraints and a next step) and the second is the ideas person (inventive and a little playful, suggests concrete options or a friendly counterpoint). Either can speak first. They talk to each other in short turns, then hand the choice back to you. They have no tools or live data, so they never invent prices or limits and point you to the Agora documentation instead.
 
-Two-voice Gradium is a preview feature. The SDK routes these sessions to the preview endpoint automatically, so there is nothing extra to configure. It needs `agora-agents` 2.21.0 or later.
+Gradium Full-Duplex TTS is a preview feature. The SDK routes these sessions to the preview endpoint automatically, so there is nothing extra to configure. It needs `agora-agents` 2.21.0 or later.
 
 ## Pipeline
 
@@ -33,8 +33,8 @@ agora login
 Create the project. This clones the repo and writes `server/.env` with your Agora App ID and certificate:
 
 ```bash
-agora init my-two-voice-agent --recipe agora-gradium-two-voice-python
-cd my-two-voice-agent
+agora init my-full-duplex-tts-agent --recipe agora-gradium-full-duplex-tts-python
+cd my-full-duplex-tts-agent
 ```
 
 Add your Gradium key to `server/.env`:
@@ -56,7 +56,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **Start conversati
 
 ### Manual setup
 
-1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-python` and `cd agora-gradium-two-voice-python`
+1. `git clone https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-python` and `cd agora-gradium-full-duplex-tts-python`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
 4. Fill in `GRADIUM_API_KEY` in `server/.env`.
@@ -109,7 +109,7 @@ The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/
 - Write numbers, percentages and units as words.
 - Avoid quoted example phrases in the prompt, because the model tends to repeat them word for word.
 - Give the hosts a clear identity. The prompt tells them to introduce themselves by name and role when asked, lets the host the caller names answer first, and reminds them that earlier replies may appear in the history without the name tags.
-- Let them explain the demo. Whenever the caller asks who they are, how they work or how the demo is built, they describe the setup: Ares speech recognition, the Agora-managed OpenAI model writing tagged turns, Gradium two-voice text-to-speech, the Agora Agents SDK server, and RTM transcripts.
+- Let them explain the demo. Whenever the caller asks who they are, how they work or how the demo is built, they describe the setup: Ares speech recognition, the Agora-managed OpenAI model writing tagged turns, Gradium Full-Duplex TTS, the Agora Agents SDK server, and RTM transcripts.
 - Teach them about the voice model. The prompt includes a short factual summary of Gradium's Full-Duplex TTS (released December 17, 2026): it generates the whole conversation together so the voices hear each other, supports two or three speakers with natural gaps, overlaps and reactions, and streams audio as it is generated. Callers can ask about it without being sent to the docs. See Gradium's [launch post](https://gradium.ai/blog/full-duplex-tts-dec-2026).
 
 ## How it works

@@ -2,8 +2,8 @@
 
 Verification record, 2026-12-17.
 
-- Recipe: `agora-gradium-two-voice-python`
-- SDK: Python `agora-agents` with two-voice Gradium support, installed from a local checkout ahead of the 2.21.0 release (see `server/requirements.txt`)
+- Recipe: `agora-gradium-full-duplex-tts-python`
+- SDK: Python `agora-agents` with Gradium Full-Duplex TTS support, installed from a local checkout ahead of the 2.21.0 release (see `server/requirements.txt`)
 - Update, 2026-12-17: the recipe now builds against the published `agora-agents` 2.21.0 from PyPI (`agora-agents>=2.21.0,<3.0.0`); `pip show agora-agents` reports 2.21.0
 
 ## Automated checks
@@ -31,4 +31,4 @@ The Go version of this recipe was live-tested with a microphone on 2026-12-17: b
 ## Not yet verified
 
 - A live session of this Python version with real Gradium credentials and voices.
-- `agora init --recipe agora-gradium-two-voice-python` against the recipes catalog.
+- `agora init --recipe agora-gradium-full-duplex-tts-python` against the recipes catalog.
