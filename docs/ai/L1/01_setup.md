@@ -76,10 +76,10 @@ fastapi>=0.100.0
 uvicorn>=0.20.0
 requests>=2.31.0
 python-dotenv>=1.0.0
-agora-agents>=2.21.0,<3.0.0
+agora-agents==3.0.0b1
 ```
 
-The SDK requires version 2.21.0 or later (Gradium Full-Duplex TTS and its preview routing). `requirements.txt` and `pyproject.toml` (for uv) both install it from PyPI as `agora-agents>=2.21.0,<3.0.0`.
+The recipe uses the v3 SDK, `agora-agents==3.0.0b1`. It is a PyPI pre-release, so `requirements.txt` and `pyproject.toml` (for uv) both pin it exactly; a plain `agora-agents` would install 2.x.
 
 ## Quick Commands
 

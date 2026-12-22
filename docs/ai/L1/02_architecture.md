@@ -16,7 +16,7 @@
          │      │ RTM data                                                   │ HTTPS
          │ RTC  │                                                            ▼
          ▼      ▼                                                Agora Conversational AI
-   Agora media + RTM cloud                     (Ares ASR → managed OpenAI → Gradium Full-Duplex TTS, preview)
+   Agora media + RTM cloud                     (Ares ASR → managed OpenAI → Gradium Full-Duplex TTS, early access)
 ```
 
 ## Voice Session Lifecycle
@@ -77,13 +77,13 @@ Cascaded pipeline:
 | Stage | Value |
 | ----- | ----- |
 | ASR | `AresSTT()` (Agora ASR, no key). Language `en-US`, sent as `asr.language` from `turn_detection={"language": ASR_LANGUAGE}` |
-| LLM | `OpenAI(model="gpt-4o-mini")`, Agora-managed: no key, URL or vendor. The SDK sends it as top-level `preset: openai_gpt_4o_mini` |
+| LLM | `OpenAI(model="gpt-4o-mini")`, Agora-managed: no key or URL (`credential.mode: managed`) |
 | TTS | `GradiumTTS(api_key=GRADIUM_API_KEY, speakers=[GradiumSpeaker(...), GradiumSpeaker(...)])` from `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` (default Sydney `jtEKaLYNn6iif5PR`, John `KWJiFWu2O9nMPYcR`) |
 | Prompt / greeting | `build_system_prompt(first, second)` and `build_greeting(first, second)`, both using `{Name}` tags |
 
-The SDK (`agora-agents` 2.21.0+) routes sessions whose `tts` is Gradium with a non-empty `speakers` list to the preview endpoint (`agora-feature` = `PreviewFeatures.GRADIUM_SPEAKERS`). `Agent.stop` falls back to `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])` for unknown agent IDs.
+The v3 SDK (`agora-agents==3.0.0b1`) starts sessions whose `tts` is Gradium with a non-empty `speakers` list as ephemeral sessions (`POST /v1/projects/{appid}/sessions/ephemeral` on `https://agents.api.agora.io`) and adds `agora-feature: avatar-actions`. `Agent.stop` falls back to `client.stop_agent(session_id)` for unknown IDs; 404 and 409 `TaskNotRunning` count as already stopped.
 
-Agent parameters: `data_channel="rtm"`, `enable_error_message=True`, `enable_metrics=True`. Advanced features: `{"enable_rtm": True}`. Session options: `enable_string_uid=False`, `idle_timeout=30`, `expires_in=3600`.
+Session options: `idle_timeout=30`, `max_duration=3600`, `audio_scenario="chorus"`. v3 always uses RTM for transcripts, state, metrics and errors, so there are no `parameters` or `advanced_features`.
 
 ## Why This Shape
 

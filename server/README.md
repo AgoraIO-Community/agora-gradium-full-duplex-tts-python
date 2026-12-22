@@ -73,7 +73,7 @@ agora project use my-first-voice-agent
 agora project env write server/.env
 ```
 
-**Note**: The service uses Token007 authentication generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. The agent is a cascaded pipeline: `AresSTT` (Agora ASR, `en-US`), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no OpenAI key; the SDK sends it as `preset: openai_gpt_4o_mini`), and `GradiumTTS(speakers=[...])` with two voices. It needs only `GRADIUM_API_KEY` in `server/.env`; the voices and names default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`), and blank overrides count as unset. Voice selection lives in one function, `gradium_config_from_env` in `src/agent.py`; change it to pick voices another way (per-user choice, database, UI picker), since the SDK just takes a `speakers` list. The SDK routes sessions with Gradium speakers to the preview endpoint (`PreviewFeatures.GRADIUM_SPEAKERS`). Stopping an agent not held in memory goes through `create_preview_session_clients` because `client.stop_agent()` only reaches production. The FastAPI sample uses `AsyncAgora` so the request path matches the Agora guidance for async frameworks.
+**Note**: The service uses Token007 authentication generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`. The agent is a cascaded pipeline: `AresSTT` (Agora ASR, `en-US`), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no OpenAI key; `credential.mode: managed`), and `GradiumTTS(speakers=[...])` with two voices. It needs only `GRADIUM_API_KEY` in `server/.env`; the voices and names default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`), and blank overrides count as unset. Voice selection lives in one function, `gradium_config_from_env` in `src/agent.py`; change it to pick voices another way (per-user choice, database, UI picker), since the SDK just takes a `speakers` list. Gradium with speakers is early access: the v3 SDK starts an ephemeral session and adds `agora-feature: avatar-actions` automatically. Stopping an agent not held in memory uses `client.stop_agent()` (v3 `sessions/{id}:stop`); 404 and 409 `TaskNotRunning` count as already stopped. The FastAPI sample uses `AsyncAgora` so the request path matches the Agora guidance for async frameworks.
 
 If `GRADIUM_API_KEY` is missing, the service still starts, logs `configuration error: missing required Gradium settings: ...`, and returns `500` with that message from every route.
 
@@ -153,5 +153,5 @@ This project uses `agora-agents` (import `agora_agent`):
 - Package: `agora_agent`
 - Agent builder: `agora_agent.agentkit.Agent` with fluent `.with_stt()`, `.with_llm()`, `.with_tts()`
 - Vendors: `AresSTT`, `OpenAI`, `GradiumTTS` and `GradiumSpeaker` from `agora_agent.agentkit.vendors`
-- Version: `agora-agents` 2.21.0 or later (Gradium Full-Duplex TTS); `requirements.txt` pins `agora-agents>=2.21.0,<3.0.0`
-- Token: `agora_agent.agentkit.token.generate_convo_ai_token`
+- Version: `agora-agents==3.0.0b1` (v3 platform; a PyPI pre-release, pinned exactly)
+- Token: `agora_agent.agentkit.token.generate_client_token`

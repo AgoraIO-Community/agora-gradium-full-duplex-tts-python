@@ -36,7 +36,8 @@ Frontend: GET /api/get_config
 Frontend: POST /api/startAgent { channelName, rtcUid, userUid }
   → Build agent session: AresSTT (en-US) + managed OpenAI gpt-4o-mini + GradiumTTS(speakers)
   → Scope remote_uids to the requesting user
-  → SDK sees Gradium speakers and routes the session to the preview endpoint
+  → SDK sees Gradium speakers, starts an ephemeral v3 session
+    (agents.api.agora.io) and adds agora-feature: avatar-actions
   → Start session and return agent_id
 ```
 
@@ -45,7 +46,7 @@ Frontend: POST /api/startAgent { channelName, rtcUid, userUid }
 ```
 User audio → RTC
   → Agora ASR (Ares) → managed OpenAI LLM writes "{Sydney} ... {John} ..."
-  → Gradium TTS speaks each tagged part in that speaker's voice (preview endpoint)
+  → Gradium TTS speaks each tagged part in that speaker's voice
   → Agent audio + RTM transcript events
   → Transcript text does not say which voice spoke, so the web app labels every agent line Agents and strips any {Name} tags
 ```
@@ -54,8 +55,8 @@ User audio → RTC
 
 ```
 Frontend: POST /api/stopAgent { agentId }
-  → Stop session directly, or by ID through the preview route
-    (PreviewFeatures.GRADIUM_SPEAKERS) when the session is not in memory
+  → Stop session directly, or by session ID with client.stop_agent
+    (sessions/{id}:stop) when the session is not in memory
   → Client cleans up RTC and RTM state
 ```
 
@@ -71,7 +72,7 @@ Frontend calls these as `/api/*`. Next rewrites those calls to `AGENT_BACKEND_UR
 
 ## Authentication
 
-Token007 (AccessToken2) — generated from `AGORA_APP_ID` + `AGORA_APP_CERTIFICATE` only. No API_KEY/API_SECRET needed. The SDK handles token generation and API auth internally. ASR and LLM are Agora-managed, so the only third-party credential is `GRADIUM_API_KEY`, read by FastAPI and sent in the `tts` block. The SDK (`agora-agents` 2.21.0+) routes Gradium Full-Duplex TTS sessions to the preview endpoint automatically.
+Token007 (AccessToken2) — generated from `AGORA_APP_ID` + `AGORA_APP_CERTIFICATE` only. No API_KEY/API_SECRET needed. The SDK handles token generation and API auth internally. ASR and LLM are Agora-managed, so the only third-party credential is `GRADIUM_API_KEY`, read by FastAPI and sent in the `tts` block. The v3 SDK (`agora-agents==3.0.0b1`) starts Gradium Full-Duplex TTS sessions as ephemeral sessions on `https://agents.api.agora.io` and adds the `agora-feature: avatar-actions` header automatically.
 
 ## Detailed Documentation
 

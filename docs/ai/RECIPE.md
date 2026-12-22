@@ -21,8 +21,8 @@ invariants:
     summary: Agora App Certificate and Gradium API key stay in the Python backend.
   - id: token.uid-concrete
     summary: Backend resolves missing, zero, or negative UIDs before issuing RTC+RTM tokens.
-  - id: gradium.speakers-preview-route
-    summary: Keep GradiumTTS speakers set; the SDK routes sessions with Gradium speakers to the preview endpoint, and the production endpoint has no Gradium Full-Duplex TTS support.
+  - id: gradium.speakers-ephemeral-session
+    summary: Keep GradiumTTS speakers set; the v3 SDK starts sessions with Gradium speakers as ephemeral sessions with agora-feature avatar-actions, and refuses to save them as agents.
   - id: speakers.tag-contract
     summary: The system prompt and greeting share the {Name} tag format; every reply starts with a tag and either speaker may open; speaker names never contain braces. The web client labels every agent line Agents and strips any tags.
   - id: audio.mute-sends-silence
@@ -48,7 +48,7 @@ If you are adding this to an existing Python app, you need the backend half (tok
 
 - Python 3.10 or newer (FastAPI, uvicorn) for `server/`.
 - [bun](https://bun.sh), Node.js 22+; Next.js 16 and React 19 for `web/`.
-- SDK: `agora-agents` 2.21.0 or later (import name `agora_agent`), the first release with `GradiumTTS(speakers=...)` and `PreviewFeatures.GRADIUM_SPEAKERS`.
+- SDK: `agora-agents==3.0.0b1` (import name `agora_agent`), the v3 SDK for `https://agents.api.agora.io`. It is a PyPI pre-release, so pin it exactly.
 - An Agora project with an App ID and App Certificate, with Conversational AI enabled ([Agora Console](https://console.agora.io)).
 - A Gradium API key and two Gradium voice IDs.
 
@@ -119,12 +119,12 @@ Key files:
 
 ### Tokens
 
-Two kinds of token are involved, both from `agora_agent.agentkit.token.generate_convo_ai_token`:
+Two kinds of token are involved:
 
 - User token (RTC and RTM in one string), issued in `get_config` for a concrete non-zero UID (RTM rejects UID 0):
 
 ```python
-token = generate_convo_ai_token(
+token = generate_client_token(  # from agora_agent import generate_client_token
     app_id=app_id,
     app_certificate=app_certificate,
     channel_name=channel_name,
@@ -133,7 +133,7 @@ token = generate_convo_ai_token(
 )
 ```
 
-- A ConvoAI token for the agent REST calls. `AsyncAgora(area=Area.US, app_id=..., app_certificate=...)` creates it for you during `session.start()`. You only build one by hand when stopping by agent ID (below).
+- REST auth and the agent's own RTC + RTM token. `AsyncAgora(app_id=..., app_certificate=...)` creates both for you; you never build them by hand.
 
 ### Speakers
 
@@ -149,18 +149,12 @@ first, second = self.speaker_names[0], self.speaker_names[1]
 agora_agent = (
     AgoraAgent(
         client=self.client,
-        advanced_features={"enable_rtm": True},
-        parameters={"data_channel": "rtm", "enable_error_message": True, "enable_metrics": True},
-        turn_detection={"language": ASR_LANGUAGE},  # "en-US", sent as asr.language
+        instructions=build_system_prompt(first, second),  # agent.instructions
+        greeting=build_greeting(first, second),            # agent.greeting, tagged
+        turn_detection={"language": ASR_LANGUAGE},         # "en-US", sent as asr.language
     )
     .with_stt(AresSTT())
-    .with_llm(
-        OpenAI(
-            model=MANAGED_LLM_MODEL,  # "gpt-4o-mini": Agora-managed, no key, URL or vendor
-            greeting_message=build_greeting(first, second),
-            system_messages=[{"role": "system", "content": build_system_prompt(first, second)}],
-        )
-    )
+    .with_llm(OpenAI(model=MANAGED_LLM_MODEL))  # "gpt-4o-mini": Agora-managed, no key or URL
     .with_tts(GradiumTTS(api_key=self.gradium_api_key, speakers=self.speakers))
 )
 
@@ -168,14 +162,14 @@ session = agora_agent.create_async_session(
     channel=channel_name,
     agent_uid=str(agent_uid),
     remote_uids=[str(user_uid)],
-    enable_string_uid=False,
     idle_timeout=30,
-    expires_in=3600,
+    max_duration=3600,        # seconds; replaces v2 expires_in
+    audio_scenario="chorus",  # sent as transport.audio_scenario
 )
-agent_id = await session.start()
+session_id = await session.start()  # returned to the browser as agent_id
 ```
 
-Imports: `from agora_agent import Area, AsyncAgora`, `from agora_agent.agentkit import Agent as AgoraAgent`, `from agora_agent.agentkit.vendors import AresSTT, GradiumSpeaker, GradiumTTS, OpenAI`. Keep the `AsyncAgora` client for the process lifetime and the session objects by `agent_id` so you can stop them later.
+Imports: `from agora_agent import AsyncAgora`, `from agora_agent.agentkit import Agent as AgoraAgent`, `from agora_agent.agentkit.vendors import AresSTT, GradiumSpeaker, GradiumTTS, OpenAI`. Keep the `AsyncAgora` client for the process lifetime and the session objects by `agent_id` so you can stop them later.
 
 ### Prompt and greeting
 
@@ -197,10 +191,10 @@ Gradium only needs each reply to start with a tag, so either speaker may open. T
 
 ### What the SDK does for you
 
-- Turns the managed model into a top-level `preset: openai_gpt_4o_mini` and sends no key, URL or model in the `llm` block.
+- Sends the managed model as `llm: { vendor: "openai", model: "gpt-4o-mini", credential: { mode: "managed" } }`, with no key or URL. The prompt and greeting go to `agent.instructions` and `agent.greeting`.
 - Sends `asr: { vendor: "ares", language: "en-US" }` from `AresSTT()` and the turn detection language.
-- Sends `tts: { vendor: "gradium", params: { api_key, speakers: [{ name, voice_id }, { name, voice_id }] } }`, in order and without `voice_id`.
-- Routes the whole session lifecycle (start and stop through the session) to the Conversational AI preview endpoint because the Gradium `speakers` list is set.
+- Sends `tts: { vendor: "gradium", credential: { mode: "byok", fields: { api_key } }, params: { speakers: [{ name, voice_id }, { name, voice_id }] } }`, in order and without a top-level `voice_id`.
+- Starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral` on `https://agents.api.agora.io`) with `agora-feature: avatar-actions`, because the Gradium `speakers` list is early access. It refuses to save this pipeline as an agent.
 
 To see the exact request without calling Agora: `cd server && venv/bin/python -m pytest -q -k dry_run -s`.
 
@@ -215,24 +209,19 @@ The agent transcript text does not say which voice spoke, so `QuickstartTranscri
 
 ### Stopping by agent ID
 
-`session.stop()` works while the process still holds the session. After a restart (or when the in-memory session is stale) stop by ID. `client.stop_agent()` targets production only, so a preview agent must go through the preview clients with a ConvoAI token. From `Agent.stop`:
+`session.stop()` works while the process still holds the session. After a restart, stop by session ID with `client.stop_agent()`. From `Agent.stop`:
 
 ```python
-agents, _ = create_preview_session_clients(self.client, [PreviewFeatures.GRADIUM_SPEAKERS])
-token = generate_convo_ai_token(
-    app_id=self.app_id,
-    app_certificate=self.app_certificate,
-    channel_name="stop",
-    uid=0,
-)
-await agents.stop(
-    self.app_id,
-    agent_id,
-    request_options={"additional_headers": {"Authorization": f"agora token={token}"}},
-)
+session = self._sessions.pop(agent_id, None)
+if session:
+    await session.stop()
+else:
+    # sessions/{id}:stop; no agora-feature header is needed after start.
+    # 404 TaskNotFound and 409 TaskNotRunning count as already stopped.
+    await self.client.stop_agent(agent_id)
 ```
 
-(`from agora_agent.agentkit.preview import PreviewFeatures, create_preview_session_clients`.)
+Both calls treat 404 `TaskNotFound` and 409 `TaskNotRunning` as already stopped, so a double stop is safe.
 
 ## API contract
 
@@ -241,7 +230,7 @@ All successful responses are `{ "code": 0, "msg": "success", "data": ... }`.
 | Endpoint | Request | Response |
 | -------- | ------- | -------- |
 | `GET /api/get_config` | Query `channel?`, `uid?`. A missing, zero or negative `uid` is replaced by a generated one. | `data.app_id`, `data.token`, `data.uid`, `data.channel_name`, `data.agent_uid` |
-| `POST /api/startAgent` | `{ channelName, rtcUid, userUid, parameters? }`. Only `parameters.output_audio_codec` is read. | `data.agent_id`, `data.channel_name`, `data.status` |
+| `POST /api/startAgent` | `{ channelName, rtcUid, userUid }`. Extra fields such as the v2 `parameters` are ignored. | `data.agent_id`, `data.channel_name`, `data.status` |
 | `POST /api/stopAgent` | `{ agentId }` | `{ code: 0, msg: "success" }` |
 
 `ValueError` (empty channel, non-positive UID) maps to 400; other errors map to 500. A misconfigured server returns 500 with `Service not configured: <reason>`. FastAPI serves the same routes without the `/api` prefix.
@@ -255,7 +244,7 @@ All successful responses are `{ "code": 0, "msg": "success", "data": ... }`.
 | Voices and names | `GRADIUM_VOICE_ID_1/2`, `GRADIUM_SPEAKER_1/2_NAME` in `server/.env`, or edit `gradium_config_from_env`. |
 | LLM model | `MANAGED_LLM_MODEL` (Agora-managed: `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). |
 | ASR language | `ASR_LANGUAGE`. |
-| Idle timeout and session length | `idle_timeout` and `expires_in` in `create_async_session`. |
+| Idle timeout and session length | `idle_timeout` and `max_duration` in `create_async_session`. |
 | Backend port | Launch with `PORT=<n>` and point `AGENT_BACKEND_URL` at it. |
 | UI | `web/src/components/` (pre-call card, transcript, metrics, status). |
 | New API route | FastAPI route in `server/src/server.py`, a rewrite in `web/next.config.ts`, a helper in `web/src/services/api.ts`, then extend `web/scripts/verify-api-contracts.ts`. |
@@ -271,7 +260,7 @@ bun run verify:local:fastapi
 bun run verify:web:proxy
 ```
 
-These need no cloud credentials. Check the installed SDK: `server/venv/bin/python -c "import agora_agent.agentkit.vendors as v; print(v.GradiumSpeaker)"` must succeed (2.21.0 or later). For a live check, run `bun run dev` with real credentials: both hosts greet you in two different voices, your speech appears in the transcript, agent replies appear labelled Agents, and the metrics panel fills in. If the agent does not join, run `agora project doctor --deep`.
+These need no cloud credentials. Check the installed SDK: `server/venv/bin/python -c "import agora_agent.agentkit.vendors as v; print(v.GradiumSpeaker)"` must succeed (`agora-agents==3.0.0b1`). For a live check, run `bun run dev` with real credentials: both hosts greet you in two different voices, your speech appears in the transcript, agent replies appear labelled Agents, and the metrics panel fills in. If the agent does not join, run `agora project doctor --deep`.
 
 ## Gotchas
 
@@ -281,7 +270,8 @@ These need no cloud credentials. Check the installed SDK: `server/venv/bin/pytho
 - The transcript text does not say which voice spoke, so do not try to label agent lines by speaker; the client labels them all Agents.
 - `MANAGED_LLM_MODEL` must be one of the Agora-managed models. Any other model needs an OpenAI key and URL.
 - Keep `AGORA_APP_CERTIFICATE` and `GRADIUM_API_KEY` on the server. Never return them from a route or expose them to the browser.
-- `client.stop_agent()` cannot stop a preview agent. Use `session.stop()` or the preview-client path above.
+- Gradium speakers is early access: it runs only as an ephemeral session, never as a saved agent. `client.stop_agent()` stops it by session ID with no extra header.
+- If you add `temperature` or `top_p` to the LLM, use at most one decimal place (`0.9`, not `0.95`); the v3 API rejects more.
 - `idle_timeout=30` stops the agent 30 seconds after the last remote user leaves the channel. Raise it if users reconnect slowly.
 - The token must be issued for a concrete non-zero UID, because RTM rejects UID 0.
 - `AGENT_BACKEND_URL` must be set for the web process; without it Next registers no rewrites and `/api/*` returns 404.

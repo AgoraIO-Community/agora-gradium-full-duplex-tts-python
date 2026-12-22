@@ -4,7 +4,7 @@ A voice agent with two assistants, Sydney and John, who help you plan and brains
 
 The hosts help you plan a voice AI agent: what it is for, its persona and prompt, a cascading pipeline or a speech-to-speech model, vendors and voices, latency and turn-taking, tools, and testing. The first host is the planner (organised and warm, turns what you want into a goal, constraints and a next step) and the second is the ideas person (inventive and a little playful, suggests concrete options or a friendly counterpoint). Either can speak first. They talk to each other in short turns, then hand the choice back to you. They have no tools or live data, so they never invent prices or limits and point you to the Agora documentation instead.
 
-Gradium Full-Duplex TTS is a preview feature. The SDK routes these sessions to the preview endpoint automatically, so there is nothing extra to configure. It needs `agora-agents` 2.21.0 or later.
+This recipe uses the Agora Conversational AI **v3** platform (`https://agents.api.agora.io`) through `agora-agents==3.0.0b1`. Gradium Full-Duplex TTS is an early access feature: the SDK starts these sessions as ephemeral sessions and adds the `agora-feature: avatar-actions` header automatically, so there is nothing extra to configure. The v2 version of this recipe is on the [`v2` branch](https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-python/tree/v2).
 
 ## Pipeline
 
@@ -116,9 +116,9 @@ The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/
 
 1. The browser calls `/api/get_config`. FastAPI returns the App ID, one RTC+RTM token for a concrete user UID, a channel name and the agent UID.
 2. The browser joins the RTC channel, logs in to RTM and publishes the microphone.
-3. The browser calls `/api/startAgent`. FastAPI builds the agent with `AresSTT`, `OpenAI(model="gpt-4o-mini")` and `GradiumTTS(speakers=[...])` and starts it in the channel. The SDK sees Gradium speakers in the request and sends the session to the preview endpoint.
+3. The browser calls `/api/startAgent`. FastAPI builds the agent with `AresSTT`, `OpenAI(model="gpt-4o-mini")` and `GradiumTTS(speakers=[...])` and starts it in the channel. The SDK sees Gradium speakers in the request, starts an ephemeral v3 session with `agora-feature: avatar-actions` The agent joins the channel.
 4. Transcripts, agent state, metrics and errors arrive in the browser over RTM.
-5. On hang-up the browser calls `/api/stopAgent` with the agent ID. If the in-memory session is gone, for example after a restart, the backend stops the agent by ID through the preview route (`PreviewFeatures.GRADIUM_SPEAKERS`).
+5. On hang-up the browser calls `/api/stopAgent` with the agent ID. If the in-memory session is gone, for example after a restart, the backend stops it by session ID with `client.stop_agent` (`sessions/{id}:stop`). A session that already ended (404, or 409 `TaskNotRunning`) counts as stopped.
 
 ## Muting
 
@@ -135,7 +135,7 @@ bun run verify:local:fastapi
 bun run verify:web:proxy
 ```
 
-These run without cloud credentials. To print the exact start request the SDK would send (ASR, LLM and TTS blocks, preview URL and `agora-feature` header) without calling Agora:
+These run without cloud credentials. To print the exact start request the SDK would send (ASR, LLM and TTS blocks, the ephemeral session URL and `agora-feature` header) without calling Agora:
 
 ```bash
 cd server && venv/bin/python -m pytest -q -k dry_run -s
@@ -145,7 +145,7 @@ For a real session, start the app with valid credentials and confirm both hosts 
 
 ## SDK version
 
-The recipe needs `agora-agents` 2.21.0 or later, the first release with `GradiumTTS(speakers=...)` and the `PreviewFeatures.GRADIUM_SPEAKERS` route. `server/requirements.txt` and `pyproject.toml` (for uv) both depend on `agora-agents>=2.21.0,<3.0.0` from PyPI, so `bun run setup` (or `pip install -r server/requirements.txt`) installs it.
+The recipe uses the v3 SDK, `agora-agents==3.0.0b1`, on the Conversational AI v3 platform (`https://agents.api.agora.io`). It is a PyPI pre-release, so `server/requirements.txt` and `pyproject.toml` (for uv) both pin it exactly, and `bun run setup` (or `pip install -r server/requirements.txt`) installs it.
 
 ## Deploy
 

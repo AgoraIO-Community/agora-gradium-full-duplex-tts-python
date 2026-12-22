@@ -47,7 +47,7 @@ Until stale copies reappear elsewhere, prefer code + `docs/ai/` as the source of
 
 ## One Token String, Concrete UID
 
-This recipe deliberately uses `generate_convo_ai_token` for both RTC and RTM to keep setup simple. That only works after FastAPI has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
+This recipe uses one `generate_client_token` token (RTC + RTM, no ConvoAI REST privilege) for both RTC and RTM to keep setup simple. That only works after FastAPI has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
 
 ## FastAPI Agent Is a Module-Level Singleton (and Holds Sessions)
 

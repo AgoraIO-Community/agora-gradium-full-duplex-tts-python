@@ -25,8 +25,8 @@ Edit `server/src/agent.py`:
 - **ASR language:** change `ASR_LANGUAGE` (sent as `asr.language` through the turn detection language).
 - **LLM model:** change `MANAGED_LLM_MODEL` to another Agora-managed OpenAI model (`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). Any other model needs an OpenAI key and URL (BYOK).
 - **TTS:** `GradiumTTS(api_key=..., speakers=[...])`. Do not also set `voice_id`; dropping `speakers` moves the session back to the production endpoint.
-- **Agent parameters:** edit `AgoraAgent(parameters=...)` and `advanced_features` for server-side RTM data channel, error messages, metrics, flags.
-- **Session:** edit `create_async_session(...)` parameters (`idle_timeout`, `expires_in`, `enable_string_uid`).
+- **Agent options:** edit `AgoraAgent(instructions=..., greeting=..., turn_detection=...)` in `Agent.configuration()`. v3 has no `parameters` or `advanced_features`; RTM delivery is always on.
+- **Session:** edit `create_async_session(...)` parameters (`idle_timeout`, `max_duration`, `audio_scenario`).
 
 After editing, run `bun run verify:backend && bun run verify:web:api`.
 
@@ -64,7 +64,7 @@ bun run dev
 
 ## Token Renewal
 
-The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Python backend re-issues RTM-capable RTC tokens via `generate_convo_ai_token`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
+The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Python backend re-issues RTM-capable RTC tokens via `generate_clnvo_ai_token`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
 
 ## Update Module Guides After Behavior Changes
 

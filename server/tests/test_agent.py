@@ -135,88 +135,97 @@ def test_system_prompt_matches_golden():
     assert agent.build_system_prompt("Sydney", "John") == golden
 
 
-def _start_and_capture(agent_module):
-    """Start through the real SDK session; capture the join request."""
-    from agora_agent import Area, AsyncAgora
-
+def _mock_platform(monkeypatch, stop_status=200, stop_body=None):
+    """Answer the SDK's v3 Platform API requests; record (method, url, headers, body)."""
     requests = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        return httpx.Response(200, json={"agent_id": "agent-xyz", "create_ts": 1, "status": "RUNNING"})
+    async def send(self, request, **kwargs):
+        requests.append((request.method, str(request.url), dict(request.headers), json.loads(request.content or "{}")))
+        if str(request.url).endswith(":stop"):
+            body = stop_body if stop_body is not None else {
+                "agent_session_id": "session-id", "status": "stopping", "create_ts": 1, "stop_ts": None, "failure": None
+            }
+            return httpx.Response(stop_status, json=body, request=request)
+        return httpx.Response(200, json={"agent_session_id": "session-id", "create_ts": 1, "status": "running"}, request=request)
 
-    client = AsyncAgora(
-        area=Area.US,
-        app_id="0123456789abcdef0123456789abcdef",
-        app_certificate="fedcba9876543210fedcba9876543210",
-        httpx_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-    )
-    instance = agent_module.Agent(client=client)
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    return requests
+
+
+def _start_and_capture(agent_module, monkeypatch):
+    """Start through the real SDK session; capture the ephemeral start request."""
+    requests = _mock_platform(monkeypatch)
+    instance = agent_module.Agent()
     result = asyncio.run(instance.start(channel_name="room-1", agent_uid=1234, user_uid=5678))
     assert len(requests) == 1
     return result, requests[0]
 
 
-def test_start_sends_gradium_full_duplex_tts_pipeline_to_preview_endpoint(fake_env):
+def test_start_sends_gradium_full_duplex_tts_as_ephemeral_session(fake_env, monkeypatch):
     agent = _fresh_agent_module()
-    from agora_agent.agentkit.preview import PREVIEW_API_BASE_URL, PreviewFeatures
 
-    result, request = _start_and_capture(agent)
+    result, (method, url, headers, body) = _start_and_capture(agent, monkeypatch)
     assert result == {
-        "agent_id": "agent-xyz",
+        "agent_id": "session-id",
         "channel_name": "room-1",
         "status": "started",
     }
 
-    # Preview route: preview base URL and the Gradium speakers gate.
-    assert str(request.url).startswith(PREVIEW_API_BASE_URL)
-    assert str(request.url).endswith("/join")
-    assert request.headers["agora-feature"] == PreviewFeatures.GRADIUM_SPEAKERS
+    # Early access: an ephemeral v3 session with the avatar-actions feature header.
+    assert (method, url) == (
+        "POST",
+        f"https://agents.api.agora.io/v1/projects/{fake_env['AGORA_APP_ID']}/sessions/ephemeral",
+    )
+    assert headers["agora-feature"] == "avatar-actions"
 
-    body = json.loads(request.content)
-    props = body["properties"]
-    assert "mllm" not in props
+    config = body["agent"]
+    assert {"advanced_features", "parameters"}.isdisjoint(config)
+    assert config["instructions"] == agent.build_system_prompt("Sydney", "John")
+    assert config["greeting"] == {"mode": "text", "text": agent.build_greeting("Sydney", "John")}
+    pipeline = config["pipeline"]
+    assert "mllm" not in pipeline
 
     # ASR: Agora's built-in Ares, English.
-    assert props["asr"]["vendor"] == "ares"
-    assert props["asr"]["language"] == "en-US"
+    assert pipeline["asr"]["vendor"] == "ares"
+    assert pipeline["asr"]["language"] == "en-US"
 
-    # LLM: Agora-managed OpenAI. The SDK turns the model into a top-level preset
-    # and sends no key, URL, vendor or model in the llm block.
-    assert body["preset"] == "openai_gpt_4o_mini"
-    llm = props["llm"]
-    for key in ("api_key", "url", "vendor", "params"):
+    # LLM: Agora-managed OpenAI, with no key or URL.
+    llm = pipeline["llm"]
+    assert llm["vendor"] == "openai" and llm["model"] == "gpt-4o-mini"
+    assert llm["credential"] == {"mode": "managed"}
+    for key in ("api_key", "url"):
         assert key not in llm, f"managed llm must not send {key}"
-    assert llm["greeting_message"] == agent.build_greeting("Sydney", "John")
-    assert llm["system_messages"] == [
-        {"role": "system", "content": agent.build_system_prompt("Sydney", "John")}
-    ]
 
     # TTS: Gradium with two speakers in order, and no single voice_id.
-    tts = props["tts"]
+    tts = pipeline["tts"]
     assert tts["vendor"] == "gradium"
-    assert tts["params"]["api_key"] == "gradium-key"
-    assert "voice_id" not in tts["params"]
+    assert "gradium-key" in json.dumps(tts["credential"])
+    assert "voice_id" not in tts.get("params", {})
     assert tts["params"]["speakers"] == [
         {"name": "Sydney", "voice_id": "jtEKaLYNn6iif5PR"},
         {"name": "John", "voice_id": "KWJiFWu2O9nMPYcR"},
     ]
 
-    assert props["advanced_features"]["enable_rtm"] is True
-    assert props["parameters"]["data_channel"] == "rtm"
-    assert props["parameters"]["enable_error_message"] is True
-    assert props["parameters"]["enable_metrics"] is True
-    assert props["remote_rtc_uids"] == ["5678"]
+    # v2-only fields are gone; RTC settings live on the transport.
+    raw = json.dumps(body)
+    for gone in ("enable_rtm", "data_channel", "enable_metrics", "enable_error_message", "enable_string_uid", "expires_in"):
+        assert gone not in raw, f"v3 body must not contain {gone}"
+    transport = body["transport"]
+    assert transport["type"] == "rtc" and transport["channel"] == "room-1"
+    assert transport["uid"] == "1234" and transport["subscribe_uids"] == ["5678"]
+    assert transport["audio_scenario"] == "chorus" and transport["token"]
+    assert body["lifecycle"] == {"idle_timeout_ms": 30000, "max_duration_ms": 3600000}
 
 
-def test_dry_run_start_body(fake_env, capsys):
+def test_dry_run_start_body(fake_env, monkeypatch, capsys):
     """Print the resolved start request. Run with: pytest -k dry_run -s"""
     agent = _fresh_agent_module()
-    _, request = _start_and_capture(agent)
-    body = json.loads(request.content)
+    _, (method, url, headers, body) = _start_and_capture(agent, monkeypatch)
+    body["transport"]["token"] = "<agent token>"
+    redacted = json.dumps(body, indent=2, sort_keys=True).replace("gradium-key", "<GRADIUM_API_KEY>")
     with capsys.disabled():
-        print(f"\nPOST {request.url}\nagora-feature: {request.headers['agora-feature']}")
-        print(json.dumps(body, indent=2, sort_keys=True))
+        print(f"\n{method} {url}\nagora-feature: {headers.get('agora-feature')}")
+        print(redacted)
 
 
 def test_start_validates_arguments(fake_env, monkeypatch):
@@ -231,7 +240,27 @@ def test_start_validates_arguments(fake_env, monkeypatch):
         asyncio.run(instance.start(channel_name="c", agent_uid=0, user_uid=2))
 
 
-def test_stop_uses_active_session_then_falls_back(fake_env, monkeypatch):
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"channel_name": "c" * 65, "agent_uid": 1, "user_uid": 2},
+        {"channel_name": "\u00e9" * 33, "agent_uid": 1, "user_uid": 2},  # 66 UTF-8 bytes
+        {"channel_name": "c", "agent_uid": 2147483648, "user_uid": 2},
+        {"channel_name": "c", "agent_uid": 1, "user_uid": 2147483648},
+    ],
+)
+def test_start_rejects_values_beyond_rtc_limits(fake_env, monkeypatch, kwargs):
+    agent = _fresh_agent_module()
+    from agora_agent.agentkit import Agent as AgoraAgent
+
+    created = []
+    monkeypatch.setattr(AgoraAgent, "create_async_session", lambda self, **k: created.append(k))
+    with pytest.raises(ValueError):
+        asyncio.run(agent.Agent().start(**kwargs))
+    assert created == []
+
+
+def test_stop_uses_active_session_then_stops_by_id(fake_env, monkeypatch):
     agent = _fresh_agent_module()
 
     class FakeSession:
@@ -239,7 +268,7 @@ def test_stop_uses_active_session_then_falls_back(fake_env, monkeypatch):
             self.stopped = False
 
         async def start(self):
-            return "agent-xyz"
+            return "session-xyz"
 
         async def stop(self):
             self.stopped = True
@@ -250,59 +279,41 @@ def test_stop_uses_active_session_then_falls_back(fake_env, monkeypatch):
     monkeypatch.setattr(AgoraAgent, "create_async_session", lambda self, **k: session)
     instance = agent.Agent()
 
-    fallback_calls = []
+    by_id = []
 
-    class FakePreviewAgents:
-        async def stop(self, app_id, agent_id, request_options=None):
-            fallback_calls.append((app_id, agent_id, request_options))
+    async def stop_agent(agent_id):
+        by_id.append(agent_id)
 
-    seen_features = []
-
-    def fake_create_preview_session_clients(client, features):
-        seen_features.append(list(features))
-        return FakePreviewAgents(), None
-
-    monkeypatch.setattr(agent, "create_preview_session_clients", fake_create_preview_session_clients)
-
-    async def production_stop(agent_id):
-        raise AssertionError("client.stop_agent must not be used for preview agents")
-
-    monkeypatch.setattr(instance.client, "stop_agent", production_stop)
+    monkeypatch.setattr(instance.client, "stop_agent", stop_agent)
 
     asyncio.run(instance.start(channel_name="ch", agent_uid=111, user_uid=222))
-    asyncio.run(instance.stop("agent-xyz"))
+    asyncio.run(instance.stop("session-xyz"))
     assert session.stopped is True
-    assert fallback_calls == []
+    assert by_id == []
 
+    # Not started by this process, for example after a restart.
     asyncio.run(instance.stop("unknown-id"))
-    assert seen_features == [[agent.PreviewFeatures.GRADIUM_SPEAKERS]]
-    assert len(fallback_calls) == 1
-    app_id, stopped_id, options = fallback_calls[0]
-    assert app_id == instance.app_id
-    assert stopped_id == "unknown-id"
-    assert options["additional_headers"]["Authorization"].startswith("agora token=")
+    assert by_id == ["unknown-id"]
 
 
-def test_preview_stop_uses_preview_endpoint_and_gate(fake_env):
-    """The real stop-by-ID fallback hits the preview host with the gate header."""
+def test_stop_by_id_uses_v3_session_stop(fake_env, monkeypatch):
+    """The stop-by-ID fallback calls sessions/{id}:stop with no feature header."""
     agent = _fresh_agent_module()
-    from agora_agent import Area, AsyncAgora
-    from agora_agent.agentkit.preview import PREVIEW_API_BASE_URL, PreviewFeatures
-
-    requests = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        return httpx.Response(200, json={})
-
-    client = AsyncAgora(
-        area=Area.US,
-        app_id="0123456789abcdef0123456789abcdef",
-        app_certificate="fedcba9876543210fedcba9876543210",
-        httpx_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    requests = _mock_platform(monkeypatch)
+    asyncio.run(agent.Agent().stop("agent-9"))
+    (method, url, headers, _), = requests
+    assert (method, url) == (
+        "POST",
+        f"https://agents.api.agora.io/v1/projects/{fake_env['AGORA_APP_ID']}/sessions/agent-9:stop",
     )
-    asyncio.run(agent.Agent(client=client).stop("agent-9"))
-    assert len(requests) == 1
-    assert str(requests[0].url).startswith(PREVIEW_API_BASE_URL)
-    assert str(requests[0].url).endswith("/agents/agent-9/leave")
-    assert requests[0].headers["agora-feature"] == PreviewFeatures.GRADIUM_SPEAKERS
+    assert "agora-feature" not in headers
+
+
+@pytest.mark.parametrize(
+    "status,reason",
+    [(409, "TaskNotRunning"), (404, "TaskNotFound")],
+)
+def test_stop_treats_finished_sessions_as_stopped(fake_env, monkeypatch, status, reason):
+    agent = _fresh_agent_module()
+    _mock_platform(monkeypatch, stop_status=status, stop_body={"reason": reason, "message": "done"})
+    asyncio.run(agent.Agent().stop("gone"))

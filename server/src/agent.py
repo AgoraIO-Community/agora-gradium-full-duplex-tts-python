@@ -5,13 +5,10 @@ High-level API for managing Agora Conversational AI Agents.
 """
 import logging
 import os
-import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from agora_agent import Area, AsyncAgora
+from agora_agent import AsyncAgora
 from agora_agent.agentkit import Agent as AgoraAgent
-from agora_agent import generate_convo_ai_token
-from agora_agent.agentkit.preview import PreviewFeatures, create_preview_session_clients
 from agora_agent.agentkit.vendors import AresSTT, GradiumSpeaker, GradiumTTS, OpenAI
 
 logger = logging.getLogger("uvicorn.error")
@@ -23,6 +20,10 @@ MANAGED_LLM_MODEL = "gpt-4o-mini"
 # The language Agora's built-in ASR (Ares) listens for. AgentKit sends the
 # turn detection language as asr.language.
 ASR_LANGUAGE = "en-US"
+
+# Limits of the v3 API for RTC sessions.
+MAX_CHANNEL_NAME_BYTES = 64
+MAX_RTC_UID = 2147483647
 
 # Default hosts. Voice IDs are public identifiers, not secrets, so they are
 # hard-coded here and can be overridden with GRADIUM_VOICE_ID_1/2 and
@@ -119,8 +120,8 @@ class Agent:
         # Either may open a reply.
         self.gradium_api_key, self.speakers = gradium_config_from_env()
 
+        # The default host is the v3 platform, https://agents.api.agora.io.
         self.client = client or AsyncAgora(
-            area=Area.US,
             app_id=self.app_id,
             app_certificate=self.app_certificate,
         )
@@ -132,63 +133,60 @@ class Agent:
     def speaker_names(self) -> List[str]:
         return [speaker.name for speaker in self.speakers]
 
+    def configuration(self) -> AgoraAgent:
+        """The cascaded pipeline: Agora's built-in ASR (Ares), an Agora-managed
+        OpenAI model and Gradium TTS with two speakers.
+
+        Gradium with a speakers list is an early access feature. The SDK sees
+        the speakers, runs the configuration as an ephemeral session and adds
+        the `agora-feature: avatar-actions` header to the start request. It
+        refuses to save this pipeline as a reusable agent.
+
+        v2 also sent advanced_features.enable_rtm and parameters (data_channel,
+        enable_metrics, enable_error_message). v3 always delivers transcripts,
+        agent state, metrics and errors over RTM, so those fields are gone.
+        """
+        first, second = self.speaker_names[0], self.speaker_names[1]
+        return (
+            AgoraAgent(
+                client=self.client,
+                instructions=build_system_prompt(first, second),
+                greeting=build_greeting(first, second),
+                # The turn detection language is sent as asr.language.
+                turn_detection={"language": ASR_LANGUAGE},
+            )
+            .with_stt(AresSTT())
+            .with_llm(OpenAI(model=MANAGED_LLM_MODEL))
+            .with_tts(GradiumTTS(api_key=self.gradium_api_key, speakers=self.speakers))
+        )
+
     async def start(
         self,
         channel_name: str,
         agent_uid: int,
         user_uid: int,
-        output_audio_codec: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Start a cascaded agent: Ares ASR, managed OpenAI and Gradium Full-Duplex TTS."""
         if not channel_name or not str(channel_name).strip():
             raise ValueError("channel_name is required and cannot be empty")
+        if len(str(channel_name).encode("utf-8")) > MAX_CHANNEL_NAME_BYTES:
+            raise ValueError(f"channel_name must be at most {MAX_CHANNEL_NAME_BYTES} bytes")
         if agent_uid <= 0:
             raise ValueError("agent_uid is required and cannot be empty")
         if user_uid <= 0:
             raise ValueError("user_uid is required and cannot be empty")
+        if agent_uid > MAX_RTC_UID or user_uid > MAX_RTC_UID:
+            raise ValueError(f"agent_uid and user_uid must be at most {MAX_RTC_UID}")
 
-        first, second = self.speaker_names[0], self.speaker_names[1]
-
-        parameters = {
-            "data_channel": "rtm",
-            "enable_error_message": True,
-            "enable_metrics": True,
-        }
-        if isinstance(output_audio_codec, str) and output_audio_codec.strip():
-            parameters["output_audio_codec"] = output_audio_codec.strip()
-
-        # Cascaded pipeline: Agora's built-in ASR (Ares), an Agora-managed OpenAI
-        # model and Gradium TTS with two speakers. Because the resolved tts block
-        # is Gradium with a non-empty speakers list, the SDK routes the whole
-        # session to the Conversational AI preview endpoint.
-        # RTM delivers transcripts, agent state, metrics and errors to the browser.
-        agora_agent = (
-            AgoraAgent(
-                client=self.client,
-                advanced_features={"enable_rtm": True},
-                parameters=parameters,
-                turn_detection={"language": ASR_LANGUAGE},
-            )
-            .with_stt(AresSTT())
-            .with_llm(
-                OpenAI(
-                    model=MANAGED_LLM_MODEL,
-                    greeting_message=build_greeting(first, second),
-                    system_messages=[{"role": "system", "content": build_system_prompt(first, second)}],
-                )
-            )
-            .with_tts(GradiumTTS(api_key=self.gradium_api_key, speakers=self.speakers))
-        )
-
-        session = agora_agent.create_async_session(
+        # An ephemeral session runs this configuration once without saving it.
+        session = self.configuration().create_async_session(
             channel=channel_name,
             agent_uid=str(agent_uid),
             remote_uids=[str(user_uid)],
-            enable_string_uid=False,
             idle_timeout=30,
-            expires_in=3600,
+            max_duration=3600,  # hard stop after one hour (seconds)
+            audio_scenario="chorus",  # web client → ultra-low-latency chorus profile
         )
-
         logger.info(
             "Starting Agora agent channel=%s agent_uid=%s user_uid=%s",
             channel_name,
@@ -225,36 +223,23 @@ class Agent:
         }
 
     async def stop(self, agent_id: str) -> None:
-        """Stop a running agent. Falls back to the stateless client path."""
+        """Stop a session. Succeeds if it has already ended or is already stopping."""
         if not agent_id or not str(agent_id).strip():
             raise ValueError("agent_id is required and cannot be empty")
 
         session = self._sessions.pop(agent_id, None)
-        if session:
-            try:
+        try:
+            if session:
                 await session.stop()
-                logger.info("Stopped Agora agent from active session agent_id=%s", agent_id)
-                return
-            except Exception:
-                # Fall back to the stateless SDK path if the in-memory session is stale.
-                logger.warning(
-                    "Failed to stop Agora agent from active session; falling back to stop by ID through the preview route agent_id=%s",
-                    agent_id,
-                    exc_info=True,
-                )
-
-        # client.stop_agent() targets the production endpoint, which does not
-        # know about preview agents. Stop by ID through the preview route.
-        logger.info("Stopping preview agent by ID agent_id=%s", agent_id)
-        agents, _ = create_preview_session_clients(self.client, [PreviewFeatures.GRADIUM_SPEAKERS])
-        token = generate_convo_ai_token(
-            app_id=self.app_id,
-            app_certificate=self.app_certificate,
-            channel_name="stop",
-            uid=0,
-        )
-        await agents.stop(
-            self.app_id,
-            agent_id,
-            request_options={"additional_headers": {"Authorization": f"agora token={token}"}},
-        )
+            else:
+                # Not started by this process, for example after a restart. The
+                # v3 stop (sessions/{id}:stop) needs no agora-feature header,
+                # and the SDK treats 404 / 409 TaskNotRunning as already stopped.
+                await self.client.stop_agent(agent_id)
+        except Exception:
+            # The agent may still be running. Keep the session so the caller can retry.
+            if session:
+                self._sessions[agent_id] = session
+            logger.exception("Failed to stop Agora agent agent_id=%s", agent_id)
+            raise
+        logger.info("Stopped Agora agent agent_id=%s", agent_id)
