@@ -25,12 +25,12 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Backend: Python FastAPI in `server`
 - Web API facade: Next rewrites in `web/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
-- Default agent config: cascaded pipeline. `AresSTT` (Agora ASR, `en-US` via the turn detection language), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no key, URL or vendor; the SDK sends it as `preset: openai_gpt_4o_mini`), and `GradiumTTS(speakers=[...])` with two speakers. The SDK routes sessions with Gradium speakers to the preview endpoint (`PreviewFeatures.GRADIUM_SPEAKERS`)
+- Default agent config: cascaded pipeline. `AresSTT` (Agora ASR, `en-US` via the turn detection language), `OpenAI(model="gpt-4o-mini")` in Agora-managed mode (no key or URL; `credential.mode: managed`), and `GradiumTTS(speakers=[...])` with two speakers. Gradium with speakers is early access: the v3 SDK starts an ephemeral session and adds `agora-feature: avatar-actions` automatically
 - Requires only `GRADIUM_API_KEY`; `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` default to `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR` and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` to Sydney and John. Voice selection lives in `gradium_config_from_env`
-- SDK: `agora-agents` 2.21.0 or later, from PyPI (`agora-agents>=2.21.0,<3.0.0` in `server/requirements.txt` and `pyproject.toml`)
+- SDK: `agora-agents==3.0.0b1` from PyPI (a pre-release, pinned exactly in `server/requirements.txt` and `pyproject.toml`); v3 platform host `https://agents.api.agora.io`. The v2 recipe lives on the `v2` branch.
 - The system prompt keeps the two hosts on helping the caller plan and brainstorm a voice AI agent. It and the greeting are built from the speaker names (`build_system_prompt`, `build_greeting`) and use `{Name}` tags; every reply starts with a tag, and either host may open. The prompt follows Gradium's full-duplex TTS guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words
 - The transcript does not say which voice spoke, so the web client labels every agent line `Agents` and `stripSpeakerTags` in `web/src/lib/speaker-tags.ts` removes any `{Name}` tags
-- Stop-by-ID fallback must go through `create_preview_session_clients(client, [PreviewFeatures.GRADIUM_SPEAKERS])`; `client.stop_agent()` only reaches production
+- Stop-by-ID fallback is `client.stop_agent(session_id)` (v3 `sessions/{id}:stop`, no feature header); the SDK treats 404 and 409 `TaskNotRunning` as already stopped
 
 ## Supported Modes
 
@@ -77,7 +77,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Keep the `{Name}` tag contract aligned in the system prompt and the greeting. Speaker names must not contain braces.
 - Do not label agent transcript lines by speaker: the transcript does not say which voice spoke.
 - Keep `speaker-tags.ts`, its test, and the rendered prompt (`server/tests/fixtures/system-prompt.txt`) identical across the Go, Python and Next.js versions of this recipe.
-- Keep Gradium `speakers` set; dropping them moves the session back to the production endpoint, which has no Gradium Full-Duplex TTS support.
+- Keep Gradium `speakers` set; without them the session is plain single-voice Gradium and the `{Name}` tags are not turned into voices.
 
 ## Working Rules
 

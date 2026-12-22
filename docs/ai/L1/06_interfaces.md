@@ -16,7 +16,7 @@ CORS middleware: `allow_origins=["*"]`, `allow_credentials=True`.
 
 When a Gradium setting is missing, the server still starts; every route returns `500` with `detail: "Service not configured: missing required Gradium settings: ... (set them in server/.env)"`.
 
-`StartAgentRequest.parameters` is optional — the handler only reads `output_audio_codec` from it today.
+`StartAgentRequest` has no `parameters` field in v3: the v3 API has no `output_audio_codec`. A client that still sends `parameters` is not rejected; the field is ignored.
 
 `get_config` treats missing, zero, and negative UIDs as "generate a random user UID" and returns the generated value. This keeps the single RTC+RTM token usable for RTM, where `0` is not a valid login subject.
 
@@ -53,7 +53,7 @@ When a Gradium setting is missing, the server still starts; every route returns 
   "msg": "success",
   "data": {
     "app_id": "string",
-    "token": "string",          // built by generate_convo_ai_token, token_expire=3600
+    "token": "string",          // built by generate_client_token (RTC + RTM), token_expire=3600
     "uid": "string",            // serialized number
     "channel_name": "string",
     "agent_uid": "string"
@@ -69,29 +69,29 @@ The same token grants RTC and RTM privileges.
 
 ```python
 agora_agent = (
-    AgoraAgent(..., turn_detection={"language": "en-US"})
+    AgoraAgent(
+        client=self.client,
+        instructions=build_system_prompt(first, second),  # agent.instructions
+        greeting=build_greeting(first, second),            # agent.greeting
+        turn_detection={"language": "en-US"},              # sent as asr.language
+    )
     .with_stt(AresSTT())
-    .with_llm(OpenAI(
-        model="gpt-4o-mini",  # Agora-managed: no api_key / base_url / vendor
-        greeting_message=build_greeting(first, second),
-        system_messages=[{"role": "system", "content": build_system_prompt(first, second)}],
-    ))
+    .with_llm(OpenAI(model="gpt-4o-mini"))  # Agora-managed: credential.mode managed, no key or URL
     .with_tts(GradiumTTS(
-        api_key=GRADIUM_API_KEY,
+        api_key=GRADIUM_API_KEY,  # credential.mode byok
         speakers=[GradiumSpeaker(name=first, voice_id=...), GradiumSpeaker(name=second, voice_id=...)],
     ))
 )
 
 session = agora_agent.create_async_session(
-    client=self.client,
     channel=channel_name,
     agent_uid=str(agent_uid),
     remote_uids=[str(user_uid)],
-    enable_string_uid=False,
     idle_timeout=30,
-    expires_in=3600,
+    max_duration=3600,
+    audio_scenario="chorus",
 )
-agent_id = await session.start()
+agent_id = await session.start()  # POST /v1/projects/{appid}/sessions/ephemeral, agora-feature: avatar-actions
 ```
 
 ## RTM Event Shapes (Client-Side)

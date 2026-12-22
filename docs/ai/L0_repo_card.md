@@ -1,6 +1,6 @@
 # agora-gradium-full-duplex-tts-python — Repo Card
 
-> Gradium Full-Duplex TTS agent (preview): Agora ASR + Agora-managed OpenAI LLM + Gradium TTS with two speakers. Next.js client + FastAPI backend using the `agora-agents` SDK (2.21.0+).
+> Gradium Full-Duplex TTS agent (early access): Agora ASR + Agora-managed OpenAI LLM + Gradium TTS with two speakers. Next.js client + FastAPI backend using the `agora-agents` v3 SDK (3.0.0b1) on the Conversational AI v3 platform.
 
 ## Identity
 
@@ -11,7 +11,7 @@
 | Language      | Python 3.10+ (FastAPI + uvicorn) backend + Next.js 16 / React 19 web  |
 | Deploy Target | `web/` as Next.js app, `server/` as a reachable FastAPI service      |
 | Owner         | Agora Conversational AI DevEx                                        |
-| Last Reviewed | 2026-12-17                                                           |
+| Last Reviewed | 2026-12-22                                                           |
 | Recipe Role   | `base`                                                               |
 | Recipe Version | `0.1.0`                                                             |
 | Recipe Status | `experimental`                                                       |

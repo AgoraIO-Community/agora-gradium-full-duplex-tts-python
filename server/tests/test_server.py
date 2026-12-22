@@ -1,4 +1,5 @@
 """FastAPI route tests via TestClient + FakeAgent (no Agora cloud)."""
+import pytest
 
 
 def test_get_config_returns_envelope_and_token(client):
@@ -36,11 +37,12 @@ def test_start_agent_calls_agent_and_returns_shape(client):
         "channel_name": "ch",
         "status": "started",
     }
-    assert client.fake_agent.started == [("ch", 111, 222, None)]
+    assert client.fake_agent.started == [("ch", 111, 222)]
 
 
-def test_start_agent_forwards_output_audio_codec(client):
-    client.post(
+def test_start_agent_ignores_v2_parameters(client):
+    """v3 has no output_audio_codec; an old client that still sends parameters is not rejected."""
+    response = client.post(
         "/startAgent",
         json={
             "channelName": "ch",
@@ -49,7 +51,16 @@ def test_start_agent_forwards_output_audio_codec(client):
             "parameters": {"output_audio_codec": "opus"},
         },
     )
-    assert client.fake_agent.started[-1] == ("ch", 111, 222, "opus")
+    assert response.status_code == 200
+    assert client.fake_agent.started[-1] == ("ch", 111, 222)
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["/get_config?uid=2147483648", "/get_config?channel=" + "c" * 65],
+)
+def test_get_config_rejects_values_beyond_rtc_limits(client, query):
+    assert client.get(query).status_code == 400
 
 
 def test_stop_agent(client):
